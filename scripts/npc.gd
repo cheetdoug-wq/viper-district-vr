@@ -1,5 +1,6 @@
 class_name NPC
 extends AnimatableBody3D
+const MT := preload("res://scripts/paint.gd")
 # Suspects, hostages and yard dummies: senses, fighting, giving up, being grabbed, getting hurt.
 const SKINS := [Vector3(1, 1, 1), Vector3(0.86, 0.78, 0.74), Vector3(0.60, 0.47, 0.40), Vector3(0.42, 0.31, 0.26), Vector3(1.06, 1.02, 0.98)]
 const TOPS := [Vector3(0.9, 0.9, 0.9), Vector3(0.55, 0.10, 0.10), Vector3(0.16, 0.24, 0.42), Vector3(0.34, 0.34, 0.36), Vector3(0.20, 0.28, 0.18), Vector3(0.45, 0.33, 0.18), Vector3(1, 1, 1)]
@@ -160,7 +161,7 @@ func arm(g: String) -> void:
 	clip_n = Data.GUNS.get(g, {}).get("mag", 0)
 	for p in Gun.PARTS:
 		if G.models.guns.has(g + ":" + p):
-			var mi := Mats.inst(G.mesh(g + ":" + p))
+			var mi := MT.inst(G.mesh(g + ":" + p))
 			gun_vis.add_child(mi)
 			if p in ["barrel", "cyl"] and G.models.guns.meta.get(g, {}).has("hinge"):
 				mi.position = Gun.vv(G.models.guns.meta[g].hinge)
@@ -169,7 +170,7 @@ func arm(g: String) -> void:
 # ---- the riot shield: a plate in front of them that stops anything it covers
 func lift_shield() -> void:
 	guard_hp = 420.0
-	guard_vis = Mats.inst(G.models.pickups["RiotShield"].mesh)
+	guard_vis = MT.inst(G.models.pickups["RiotShield"].mesh)
 	body.add_child(guard_vis)
 	guard_vis.top_level = true
 	hold_shield()
@@ -990,7 +991,7 @@ func cuff() -> void:
 	col.disabled = false
 	G.play("cuff", center(), 1.0)
 	G.game.arrested(self)
-	var c := Mats.inst(G.mesh("Handcuffs:body"))
+	var c := MT.inst(G.mesh("Handcuffs:body"))
 	body.skel.add_child(c)
 	var a := BoneAttachment3D.new()
 	a.bone_name = "LeftHand"

@@ -1,5 +1,6 @@
 class_name Door
 extends AnimatableBody3D
+const MT := preload("res://scripts/paint.gd")
 # A swinging door you can push, pull by the edge, kick open or shoulder through.
 var a := 0.0
 var v := 0.0
@@ -19,7 +20,7 @@ func setup(d: Dictionary, mesh: ArrayMesh) -> Door:
 	sync_to_physics = false
 	collision_layer = 1
 	collision_mask = 0
-	var mi := Mats.inst(mesh, false)
+	var mi := MT.inst(mesh, false)
 	mi.scale = Vector3.ONE * float(d.s)
 	add_child(mi)
 	var bb := mesh.get_aabb()

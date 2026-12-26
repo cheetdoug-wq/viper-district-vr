@@ -1,4 +1,5 @@
 extends Rig
+const MT := preload("res://scripts/paint.gd")
 # renders the pictures the menu uses into res://img
 func _ready() -> void:
 	await boot()
@@ -23,12 +24,12 @@ func _ready() -> void:
 	cam.fov = 30
 	vp.size = Vector2i(640, 360)
 	for g in Data.CARS:
-		var m := Mats.inst(G.models.cars["Car_" + g].mesh, false)
+		var m := MT.inst(G.models.cars["Car_" + g].mesh, false)
 		vp.add_child(m)
 		var a: AABB = m.get_aabb()
 		var car := Car.new().setup(g)
 		for w in car.wheels:
-			var wh := Mats.inst(w.mi.mesh, false)
+			var wh := MT.inst(w.mi.mesh, false)
 			m.add_child(wh)
 			wh.position = Vector3(w.at.x, w.r, w.at.z)
 			wh.transform.basis = w.mi.transform.basis
@@ -37,7 +38,7 @@ func _ready() -> void:
 		cam.look_at_from_position(c + Vector3(5.6, 2.4, 7.4) * (1.12 if g in ["Van", "Swat", "Ambulance"] else 1.0), c)
 		for q in ["CarIn_", "CarD_"]:
 			if G.models.cars.has(q + g):
-				var e := Mats.inst(G.models.cars[q + g].mesh, false)
+				var e := MT.inst(G.models.cars[q + g].mesh, false)
 				m.add_child(e)
 				if q == "CarD_":
 					e.position = Gun.vv(G.models.cars.meta[g].hinge)

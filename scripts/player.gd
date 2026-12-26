@@ -1,5 +1,6 @@
 class_name Player
 extends CharacterBody3D
+const MT := preload("res://scripts/paint.gd")
 # You: room-scale body, movement, climbing, holsters, health and your own visible arms.
 var origin: XROrigin3D
 var cam: XRCamera3D
@@ -117,7 +118,7 @@ func _ready() -> void:
 	overlay.material_override = over_m
 	overlay.custom_aabb = AABB(Vector3(-9, -9, -9), Vector3(18, 18, 18))
 	cam.add_child(overlay)
-	torch_mesh = Mats.inst(G.mesh("Flashlight:body"))
+	torch_mesh = MT.inst(G.mesh("Flashlight:body"))
 	torch_mesh.top_level = true
 	add_child(torch_mesh)
 	torch_mesh.scale = Vector3.ONE * 0.7

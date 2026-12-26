@@ -28,7 +28,7 @@ You only do this once. After that the game looks here for `update/version.json` 
 
 1. Change what you want.
 2. In `scripts/data.gd` raise `BUILD` by one and set `VERSION`. Leave `APK` alone.
-3. `GODOT=/path/to/godot tools/release_update.sh 6 4.0 "What changed"`
+3. `GODOT=/path/to/godot tools/release_update.sh 7 4.0.1 "What changed"`
 4. Commit `update/` and push. Big updates are cut into several packs by themselves, because GitHub takes files up to 100 MB.
 
 `base/full.pck` holds what is inside the APK people installed. It is too big for GitHub, so make it once with `tools/make_base.sh` from the commit that APK was built from (for 3.0 that is commit `d858744`).

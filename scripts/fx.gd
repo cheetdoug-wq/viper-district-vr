@@ -1,4 +1,5 @@
 extends Node3D
+const MT := preload("res://scripts/paint.gd")
 # Blood, bullet holes, sparks, smoke, tracers, muzzle flash and casings. Everything is pooled.
 var decals := {}
 var bursts := {}
@@ -78,7 +79,7 @@ func _ready() -> void:
 		if d[0] == "blood":
 			m.shader = load("res://shaders/blood.gdshader")
 			m.set_shader_parameter("tex", load("res://tex/Blood.png"))
-			blood_mat = Mats.track(m)
+			blood_mat = MT.track(m)
 		else:
 			m.shader = load("res://shaders/mark.gdshader")
 			m.set_shader_parameter("tex", blob_tex(d[0]))
@@ -102,7 +103,7 @@ func _ready() -> void:
 		var b := BoxMesh.new()
 		b.size = Vector3(0.008, 0.008, 1.0)
 		t.mesh = b
-		t.material_override = Mats.glow(Color(1, 0.82, 0.45, 0.75))
+		t.material_override = MT.glow(Color(1, 0.82, 0.45, 0.75))
 		t.visible = false
 		add_child(t)
 		tracers.append([t, 0.0])
@@ -110,7 +111,7 @@ func _ready() -> void:
 	var fq := QuadMesh.new()
 	fq.size = Vector2(0.24, 0.24)
 	flash_node.mesh = fq
-	var fm := Mats.glow(Color(1, 1, 1), blob_tex("flash"))
+	var fm := MT.glow(Color(1, 1, 1), blob_tex("flash"))
 	fm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	flash_node.material_override = fm
@@ -142,7 +143,7 @@ func burst(n: String, copies: int, amount: int, life: float, col: Color, size: f
 	var L := []
 	var qm := QuadMesh.new()
 	qm.size = Vector2(size, size)
-	var m := Mats.glow(Color.WHITE, blob_tex(tx if tx == "soft" else "soft"))
+	var m := MT.glow(Color.WHITE, blob_tex(tx if tx == "soft" else "soft"))
 	m.vertex_color_use_as_albedo = true
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.billboard_keep_scale = true
@@ -335,7 +336,7 @@ func _make_meat() -> void:
 			st.add_vertex(v)
 		st.generate_normals()
 		shapes.append(st.commit())
-	var red := Mats.plain(Color(0.20, 0.012, 0.014))
+	var red := MT.plain(Color(0.20, 0.012, 0.014))
 	red.set_shader_parameter("rough", 0.16)
 	for i in 26:
 		var rb := RigidBody3D.new()
@@ -419,7 +420,7 @@ func casing(kind: String, xf: Transform3D, vel: Vector3) -> void:
 	var mi: MeshInstance3D = c[1]
 	if c.size() < 4 or c[3] != kind:
 		mi.mesh = G.mesh("Ammo:" + kind)
-		Mats.dress(mi, true)
+		MT.dress(mi, true)
 		if c.size() < 4:
 			c.append(kind)
 		else:

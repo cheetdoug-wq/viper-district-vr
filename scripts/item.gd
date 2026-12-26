@@ -1,5 +1,6 @@
 class_name Item
 extends RigidBody3D
+const MT := preload("res://scripts/paint.gd")
 # Anything that can be picked up. Held items chase the hand with real velocity, so they bump into walls, have weight and can be thrown.
 var kind := "prop"  # prop pickup mag shell loader melee nade gun gib
 var id := ""
@@ -82,11 +83,11 @@ func _build() -> void:
 			label = id
 			m = 0.4
 	if mesh:
-		var mi := Mats.inst(mesh)
+		var mi := MT.inst(mesh)
 		add_child(mi)
 		mi.name = "Vis"
 		if kind == "shell":
-			var b := Mats.inst(mesh)
+			var b := MT.inst(mesh)
 			add_child(b)
 			b.position = Vector3(0, 0, 0.026)
 			b.name = "Vis2"
@@ -103,7 +104,7 @@ func prop(mesh: Mesh, h: Vector3, what: String) -> Item:
 	id = what
 	label = what
 	half = h
-	add_child(Mats.inst(mesh))
+	add_child(MT.inst(mesh))
 	_shape(h, Vector3.ZERO)
 	var v := h.x * h.y * h.z * 8.0
 	big = maxf(h.x, maxf(h.y, h.z)) > 0.24
@@ -226,7 +227,7 @@ func smear(k: float) -> void:
 					var m = mi.get_surface_override_material(i)
 					if m is ShaderMaterial and m.shader.resource_path.ends_with("tex2.gdshader"):
 						var c: ShaderMaterial = m.duplicate()
-						mi.set_surface_override_material(i, Mats.track(c))
+						mi.set_surface_override_material(i, MT.track(c))
 						gore_m.append(c)
 	gore_k = minf(1.0, gore_k + k)
 	for m in gore_m:

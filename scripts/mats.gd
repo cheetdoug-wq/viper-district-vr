@@ -40,8 +40,6 @@ static func light(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("vol_o", vol.o - Vector3.ONE * c * 0.5)
 	m.set_shader_parameter("vol_s", Vector3.ONE / (vol.dim * c))
 	m.set_shader_parameter("vol_k", vol.scale)
-	m.set_shader_parameter("vol_sd", vol.get("sun_d", Vector3.UP))
-	m.set_shader_parameter("vol_sc", vol.get("sun_c", Vector3.ZERO))
 
 static func set_volume(v: Dictionary) -> void:
 	vol = v.duplicate()
@@ -111,8 +109,6 @@ static func get_mat(n: String, item := false) -> ShaderMaterial:
 			m.set_shader_parameter("tint", Vector3.ONE * 1.9)
 		if n.begins_with("Front") or n == "Shops":
 			m.shader = shader("front")
-		if n == "Sand":
-			m.set_shader_parameter("tint", Vector3.ONE * 0.80)
 		if n == "Asphalt":
 			m.set_shader_parameter("tint", Vector3.ONE * 1.5)
 			m.set_shader_parameter("nk", 0.45)

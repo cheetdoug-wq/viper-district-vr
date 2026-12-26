@@ -7,6 +7,10 @@ cd "$(dirname "$0")/.."
 GODOT=${GODOT:-godot}; B=$1; V=$2; NOTES=$3
 [ -n "$B" ] && [ -n "$V" ] || { echo "usage: tools/release_update.sh <build> <version> <notes>"; exit 1; }
 grep -q "const BUILD := $B " scripts/data.gd || { echo "set BUILD := $B and VERSION := \"$V\" in scripts/data.gd first"; exit 1; }
+# these load before an update is switched on: a change in them would only reach new installs
+for f in scripts/g.gd scripts/mats.gd scripts/boot.gd project.godot boot.tscn bus.tres; do
+  git diff --quiet d858744 -- $f || { echo "$f differs from the installed app. An update can't change it, put the change somewhere else (main.gd: settle, paint.gd)."; exit 1; }
+done
 BASE=$(sed -n 's/^const APK := \([0-9]*\).*/\1/p' scripts/data.gd)
 $GODOT --headless --path . --import >/dev/null 2>&1 || true
 rm -rf update/b$B; mkdir -p update/b$B

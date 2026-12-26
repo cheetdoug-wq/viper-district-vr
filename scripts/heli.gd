@@ -1,5 +1,6 @@
 class_name Heli
 extends AnimatableBody3D
+const MT := preload("res://scripts/paint.gd")
 # The police helicopter. You ride in the open right-hand door; the pilot follows the chase, then sets you down.
 var rider = null  # Player
 var driver = null  # nobody but the pilot flies it
@@ -28,15 +29,15 @@ func setup() -> Heli:
 	collision_layer = 0
 	collision_mask = 0
 	var H: Dictionary = load("res://gen/heli.res").d
-	add_child(Mats.inst(H.Heli))
-	add_child(Mats.inst(H.HeliIn))
+	add_child(MT.inst(H.Heli))
+	add_child(MT.inst(H.HeliIn))
 	rotor = Node3D.new()
 	add_child(rotor)
-	rotor.add_child(Mats.inst(H.HeliRotor))
+	rotor.add_child(MT.inst(H.HeliRotor))
 	tail = Node3D.new()
 	add_child(tail)
 	tail.position = H.tail
-	tail.add_child(Mats.inst(H.HeliTail))
+	tail.add_child(MT.inst(H.HeliTail))
 	disc = MeshInstance3D.new()
 	var q := QuadMesh.new()
 	q.size = Vector2(16.1, 16.1)

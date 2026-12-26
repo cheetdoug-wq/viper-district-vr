@@ -164,7 +164,7 @@ func merge_flat(surfs: Array) -> Array:
 	# all plain-coloured parts become one surface: colour in the vertex, rough/metal in the uv
 	if flat.is_empty():
 		flat = JSON.parse_string(FileAccess.get_file_as_string("res://gen/mats.json"))
-		flat.merge(load("res://scripts/mats.gd").EXTRA)
+		flat.merge(load("res://scripts/paint.gd").EXTRA)
 	var out := []
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()

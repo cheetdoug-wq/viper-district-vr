@@ -8,7 +8,7 @@ var game: Node3D  # main.gd
 var world: Node3D
 var player: Node3D
 var fx: Node3D
-var opts := {"turn": 0, "snap": 45, "turn_speed": 140, "vignette": true, "gore": 2, "body": true, "ammo": true, "master": 0.9, "music": 0.4, "voice": 1.0, "gun_angle": 0, "height": 0.0, "eye": 1.66, "span": 0.0, "fitted": false, "arm": 1.0, "hip": 0.545, "hip_w": 0.215, "hand_f": 0.0, "hand_u": 0.0, "hand_s": 1.0, "gun_yaw": 0, "seated": false, "left": false, "diff": 1, "squad": 2, "fake": true, "updates": true, "unlock": false, "grip_toggle": false, "laser": false, "easy_reload": false, "pull": true, "weapon_back": true, "sharp": 1.0, "edge": 2}
+var opts := {"turn": 0, "snap": 45, "turn_speed": 140, "vignette": true, "gore": 2, "body": true, "ammo": true, "master": 0.9, "music": 0.4, "voice": 1.0, "gun_angle": 0, "height": 0.0, "eye": 1.66, "span": 0.0, "fitted": false, "arm": 1.0, "hip": 0.545, "hip_w": 0.215, "hand_f": 0.0, "hand_u": 0.0, "hand_s": 1.0, "gun_yaw": 0, "seated": false, "left": false, "diff": 1, "squad": 2, "fake": true, "updates": true, "unlock": false, "grip_toggle": false, "laser": false, "easy_reload": false, "pull": true, "weapon_back": true}
 var save := {"cash": 0, "done": {}, "own": ["Handgun", "Taser", "Baton", "Smg"], "kills": 0, "arrests": 0, "best": {}, "armor": 0, "first": true, "seen": [], "load": [], "fit": {}, "look": {}}
 var snd := {}
 var pool: Array[AudioStreamPlayer3D] = []
@@ -35,12 +35,6 @@ func _ready() -> void:
 		for k in save:
 			if j.get("save", {}).has(k):
 				save[k] = type_convert(j.save[k], typeof(save[k]))
-		if int(j.get("v", 0)) < 4:  # the raid used to be number 10, where a new mission sits now
-			for k in save:
-				if save[k] is Dictionary and save[k].has("10"):
-					if not save[k].has("99"):
-						save[k]["99"] = save[k]["10"]
-					save[k].erase("10")
 	models = load("res://gen/models.res").d
 	people = load("res://gen/people.res").d
 	clips = load("res://gen/clips.res").d
@@ -72,7 +66,7 @@ func _ready() -> void:
 func write() -> void:
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"v": 4, "opts": opts, "save": save}))
+		f.store_string(JSON.stringify({"opts": opts, "save": save}))
 
 func apply_audio() -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, opts.master)))

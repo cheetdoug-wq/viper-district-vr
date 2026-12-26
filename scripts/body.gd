@@ -1,5 +1,6 @@
 class_name Body
 extends Node3D
+const MT := preload("res://scripts/paint.gd")
 # One person's body: skeleton, clothes, animation, hit zones, wounds, dismemberment and ragdoll. Faces +Z, feet at the origin.
 const TREE := {1: [1, 2], 2: [2], 3: [3, 4, 5], 4: [4, 5], 5: [5], 6: [6, 7, 8], 7: [7, 8], 8: [8], 9: [9, 10], 10: [10], 11: [11, 12], 12: [12]}
 const PIVOT := {1: "Head", 2: "Head", 3: "LeftArm", 4: "LeftForeArm", 5: "LeftHand", 6: "RightArm", 7: "RightForeArm", 8: "RightHand", 9: "LeftUpLeg", 10: "LeftLeg", 11: "RightUpLeg", 12: "RightLeg"}
@@ -110,11 +111,11 @@ func _mesh(k: String, m: ArrayMesh, extra: int) -> MeshInstance3D:
 	for i in m.get_surface_count():
 		var n := m.surface_get_name(i)
 		var sm := ShaderMaterial.new()
-		sm.shader = Mats.shader("char")
+		sm.shader = MT.shader("char")
 		if k == "person" and n in ["Body", "Hair"]:
 			var w: String = "P_" + look.who
-			sm.set_shader_parameter("tex_c", Mats.tex(w + ("_c" if n == "Body" else "_h")))
-			sm.set_shader_parameter("tex_n", Mats.tex(w + "_n") if n == "Body" else Mats.blank)
+			sm.set_shader_parameter("tex_c", MT.tex(w + ("_c" if n == "Body" else "_h")))
+			sm.set_shader_parameter("tex_n", MT.tex(w + "_n") if n == "Body" else MT.blank)
 			sm.set_shader_parameter("cut", n == "Hair")
 			sm.set_shader_parameter("kind", 4 if n == "Body" else 5)
 			sm.set_shader_parameter("top", look.get("tint", Vector3.ONE))
@@ -122,13 +123,13 @@ func _mesh(k: String, m: ArrayMesh, extra: int) -> MeshInstance3D:
 			sm.set_shader_parameter("veil", int(look.get("veil", 0)))
 			sm.set_shader_parameter("veil_c", look.get("veil_c", Vector3(0.012, 0.012, 0.014)))
 			mi.set_surface_override_material(i, sm)
-			Mats.track(sm)
+			MT.track(sm)
 			mats.append(sm)
 			continue
 		var pre := "O_" if k != "criminal" or n in ["Gore", "Wounds"] else "C_"
-		sm.set_shader_parameter("tex_c", Mats.tex(pre + n + "_c"))
-		var nn := Mats.tex(pre + n.replace("GloveL", "Glove") + "_n")
-		sm.set_shader_parameter("tex_n", nn if nn else Mats.blank)
+		sm.set_shader_parameter("tex_c", MT.tex(pre + n + "_c"))
+		var nn := MT.tex(pre + n.replace("GloveL", "Glove") + "_n")
+		sm.set_shader_parameter("tex_n", nn if nn else MT.blank)
 		sm.set_shader_parameter("cut", n in ["Extras", "Wounds"])
 		if n == "Uniform" and k == "criminal":
 			sm.set_shader_parameter("kind", 1)
@@ -143,7 +144,7 @@ func _mesh(k: String, m: ArrayMesh, extra: int) -> MeshInstance3D:
 			sm.set_shader_parameter("kind", 2)
 			sm.set_shader_parameter("top", look.get("skin", Vector3.ONE))
 		mi.set_surface_override_material(i, sm)
-		Mats.track(sm)
+		MT.track(sm)
 		if not extra:
 			mats.append(sm)
 	skel.add_child(mi)
@@ -378,7 +379,7 @@ func add_cut(seg: int, t: float, k: float) -> void:
 	skel.add_child(ba)
 	var mi := MeshInstance3D.new()
 	mi.mesh = cap_mesh
-	mi.material_override = Mats.get_mat("VC", true)
+	mi.material_override = MT.get_mat("VC", true)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ba.add_child(mi)
 	var y: Vector3 = L[1] * k

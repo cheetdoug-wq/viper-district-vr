@@ -1,4 +1,5 @@
 extends Node3D
+const MT := preload("res://scripts/paint.gd")
 # The loaded map: geometry, collision, walking paths, doors, loose things, people, cars, and every ray and bullet.
 var people: Array = []
 var doors: Array = []
@@ -58,7 +59,7 @@ func load_map(n: String) -> void:
 	name_ = n
 	data = load("res://gen/map_%s.res" % n).d
 	var M: Dictionary = Data.MAPS[n]
-	Mats.set_volume(data.vol)
+	MT.set_volume(data.vol)
 	var tree := get_tree()
 	await tree.process_frame
 	for k in [["g_sky", M.sky], ["g_low", M.low], ["g_fog", Vector4(M.fog.x, M.fog.y, M.fog.z, M.fog_d)], ["g_power", M.power], ["g_wet", M.get("wet", 0.0)]]:
@@ -69,9 +70,9 @@ func load_map(n: String) -> void:
 	statics = Node3D.new()
 	add_child(statics)
 	for m in data.static:
-		statics.add_child(Mats.inst(m, false))
+		statics.add_child(MT.inst(m, false))
 	for m in data.get("props", []):
-		var pi := Mats.inst(m, false)
+		var pi := MT.inst(m, false)
 		statics.add_child(pi)
 		pi.visibility_range_end = 42.0
 		pi.lod_bias = 0.6

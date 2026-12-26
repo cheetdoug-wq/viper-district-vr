@@ -1,5 +1,6 @@
 class_name Hand
 extends Node3D
+const MT := preload("res://scripts/paint.gd")
 # One VR hand. Empty hands are solid; holding ones stick to what they hold. Palm frame: -Z where you point, +Y up, +X right.
 var side := 1  # 0 left, 1 right
 var P: Player
@@ -69,7 +70,7 @@ func setup(p: Player, s: int) -> void:
 	var q := QuadMesh.new()
 	q.size = Vector2(0.032, 0.032)
 	ring.mesh = q
-	var m := Mats.glow(Color(0.45, 0.9, 1.0, 0.85), load("res://scripts/fx.gd").blob_tex("ring", 64), true)
+	var m := MT.glow(Color(0.45, 0.9, 1.0, 0.85), load("res://scripts/fx.gd").blob_tex("ring", 64), true)
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	ring.material_override = m
 	ring.visible = false

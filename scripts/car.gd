@@ -1,5 +1,6 @@
 class_name Car
 extends RigidBody3D
+const MT := preload("res://scripts/paint.gd")
 # A drivable car: ray suspension, tyres that can slide, a steering wheel you turn with your hands, engine sound, siren, damage.
 var kind := "SedanRed"
 var police := false
@@ -57,25 +58,25 @@ func setup(k: String) -> Car:
 	M = C.meta[k]
 	lo = Gun.vv(M.lo)
 	hi = Gun.vv(M.hi)
-	var m := Mats.inst(C["Car_" + k].mesh)
+	var m := MT.inst(C["Car_" + k].mesh)
 	add_child(m)
 	lights = m
 	for i in m.mesh.get_surface_count():
 		var sn: String = (m.mesh as ArrayMesh).surface_get_name(i)
 		if sn in ["LightRed", "LightBlue"]:
-			var q := Mats.get_mat(sn).duplicate()
+			var q := MT.get_mat(sn).duplicate()
 			q.set_shader_parameter("glow", 0.12)
-			m.set_surface_override_material(i, Mats.track(q))
+			m.set_surface_override_material(i, MT.track(q))
 			m.set_meta(sn, q)
 	if C.has("CarIn_" + k) and C["CarIn_" + k].mesh.get_surface_count() > 0:
-		var c := Mats.inst(C["CarIn_" + k].mesh)
+		var c := MT.inst(C["CarIn_" + k].mesh)
 		add_child(c)
 		c.visibility_range_end = 14.0
 	if M.hinge != null:
 		door = Node3D.new()
 		add_child(door)
 		door.position = Gun.vv(M.hinge)
-		door.add_child(Mats.inst(C["CarD_" + k].mesh))
+		door.add_child(MT.inst(C["CarD_" + k].mesh))
 	wc = Gun.vv(M.wc)
 	ax = Gun.vv(M.wa).normalized()
 	rim_r = M.wr_
@@ -85,7 +86,7 @@ func setup(k: String) -> Car:
 	wheel_node = Node3D.new()
 	add_child(wheel_node)
 	wheel_node.position = wc
-	var sw := Mats.inst(C["CarS_" + k].mesh)
+	var sw := MT.inst(C["CarS_" + k].mesh)
 	wheel_node.add_child(sw)
 	sw.name = "W"
 	for w in [["F", -1], ["F", 1], ["R", -1], ["R", 1]]:
@@ -93,7 +94,7 @@ func setup(k: String) -> Car:
 		var n := Node3D.new()
 		add_child(n)
 		n.position = Vector3(q[0], q[1], q[2] * w[1])
-		var mi := Mats.inst(C["CarW" + w[0] + "_" + k].mesh)
+		var mi := MT.inst(C["CarW" + w[0] + "_" + k].mesh)
 		n.add_child(mi)
 		mi.visibility_range_end = 60.0
 		if w[1] < 0:
@@ -533,5 +534,5 @@ func damaged(d: float, _at: Vector3) -> void:
 		for mi in find_children("*", "MeshInstance3D", true, false):  # burnt out: charred skin, no glass
 			for c in mi.mesh.get_surface_count():
 				var sn: String = (mi.mesh as ArrayMesh).surface_get_name(c)
-				mi.set_surface_override_material(c, Mats.get_mat("Burnt", true) if sn != "CarGlass" else Mats.get_mat("Nothing"))
+				mi.set_surface_override_material(c, MT.get_mat("Burnt", true) if sn != "CarGlass" else MT.get_mat("Nothing"))
 		G.game.car_down(self, ai)

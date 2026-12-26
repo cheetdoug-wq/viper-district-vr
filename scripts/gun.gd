@@ -64,7 +64,7 @@ func build() -> void:
 			var n := Node3D.new()
 			add_child(n)
 			n.name = p
-			var mi := Mats.inst(G.mesh(id + ":" + p))
+			var mi := MT.inst(G.mesh(id + ":" + p))
 			n.add_child(mi)
 			parts[p] = n
 	if meta.has("mag"):
@@ -81,7 +81,7 @@ func build() -> void:
 		ch = []
 		for c in meta.chambers:
 			ch.append(1)
-			var r := Mats.inst(G.mesh("Ammo:" + ("shell" if Data.shells(id) else "round357")))
+			var r := MT.inst(G.mesh("Ammo:" + ("shell" if Data.shells(id) else "round357")))
 			parts["barrel" if parts.has("barrel") else "cyl"].add_child(r)
 			r.position = vv(c) - h
 			rounds_vis.append(r)
@@ -107,7 +107,7 @@ func build() -> void:
 	var b := BoxMesh.new()
 	b.size = Vector3(1, 0.0022, 0.0022)
 	laser.mesh = b
-	laser.material_override = Mats.glow(Color(1, 0.1, 0.08, 0.55))
+	laser.material_override = MT.glow(Color(1, 0.1, 0.08, 0.55))
 	laser.visible = false
 	add_child(laser)
 	show_parts()
@@ -125,7 +125,7 @@ func redress() -> void:
 				c.queue_free()
 	for n in parts:
 		for mi in parts[n].find_children("*", "MeshInstance3D", true, false):
-			Mats.dress(mi, true)
+			MT.dress(mi, true)
 	tip_x = 0.0
 	lamp = Vector3.ZERO
 	outfit()
@@ -139,7 +139,7 @@ func outfit() -> void:
 static func dress(root: Node3D, pt: Dictionary, g: String, f: Dictionary) -> void:
 	var GD: Dictionary = Data.GUNS[g]
 	var add := func(n: String, at: Vector3, on: Node3D, k := 1.0):
-		var mi := Mats.inst(G.mesh("Att:" + n))
+		var mi := MT.inst(G.mesh("Att:" + n))
 		on.add_child(mi)
 		mi.position = at
 		mi.scale = Vector3.ONE * k
@@ -147,7 +147,7 @@ static func dress(root: Node3D, pt: Dictionary, g: String, f: Dictionary) -> voi
 		for i in mi.mesh.get_surface_count():
 			if mi.mesh.surface_get_name(i) == "SightGlass":
 				var m := ShaderMaterial.new()
-				m.shader = Mats.shader("sight")
+				m.shader = MT.shader("sight")
 				m.set_shader_parameter("ring", 1.0 if n == "Holo" else 0.0)
 				m.set_shader_parameter("drop", (at.y + 0.026 * k - GD.muzzle.y) / 18.0)
 				mi.set_surface_override_material(i, m)
@@ -175,7 +175,7 @@ static func dress(root: Node3D, pt: Dictionary, g: String, f: Dictionary) -> voi
 						if Data.PAINT[p][2] != null:
 							var e: Color = Data.PAINT[p][2]
 							q.set_shader_parameter("paint2", Vector4(e.r, e.g, e.b, 1.0))
-						mi.set_surface_override_material(i, Mats.track(q))
+						mi.set_surface_override_material(i, MT.track(q))
 static func vv(a) -> Vector3:
 	return Vector3(a[0], a[1], a[2])
 func revolving() -> bool:

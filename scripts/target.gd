@@ -1,5 +1,6 @@
 class_name Target
 extends Node3D
+const MT := preload("res://scripts/paint.gd")
 # Steel targets for the range. kind: plate (pops back up), mover (slides on a rail)
 var kind := "plate"
 var down := 0.0
@@ -10,8 +11,8 @@ var face: MeshInstance3D
 var hits := 0
 func setup(k: String) -> Target:
 	kind = k
-	var m := Mats.plain(Color(0.75, 0.75, 0.72))
-	var red := Mats.plain(Color(0.6, 0.03, 0.02))
+	var m := MT.plain(Color(0.75, 0.75, 0.72))
+	var red := MT.plain(Color(0.6, 0.03, 0.02))
 	face = MeshInstance3D.new()
 	add_child(face)
 	for d in [[0.24, 0.34, Vector3(0, 0.55, 0), m], [0.085, 0.10, Vector3(0, 1.02, 0), m], [0.09, 0.09, Vector3(0, 0.62, 0), red]]:
@@ -32,7 +33,7 @@ func setup(k: String) -> Target:
 	b.size = Vector3(0.04, 0.5, 0.05)
 	post.mesh = b
 	post.position = Vector3(0, 0.12, 0)
-	post.material_override = Mats.plain(Color(0.06, 0.06, 0.07))
+	post.material_override = MT.plain(Color(0.06, 0.06, 0.07))
 	add_child(post)
 	return self
 # ray test against the plate: returns distance or -1

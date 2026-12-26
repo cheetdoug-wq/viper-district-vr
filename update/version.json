@@ -1,23 +1,23 @@
 {
- "version": "4.0",
- "build": 6,
+ "version": "4.0.1",
+ "build": 7,
  "base": 4,
- "notes": "Four new maps, nine new missions, nine new guns, thirteen new enemies, real sunlight, better hits and a smoother game.",
+ "notes": "Fixes 4.0 for everyone who updated: picture, sunlight and settings. Four new maps, nine missions, nine guns and thirteen enemies.",
  "parts": [
   {
-   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b6/patch0.pck",
-   "sha256": "57a65fffdb96e593aa9a3b917548f13ae5145a59e1ffe320a5769b1e6e400514",
-   "size": 92632468
+   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b7/patch0.pck",
+   "sha256": "8b75b2613c962292643d3488d543c97264b753712e6a9fdecb744fe4061836ca",
+   "size": 92632500
   },
   {
-   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b6/patch1.pck",
+   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b7/patch1.pck",
    "sha256": "a90cd243276e75aed7bb5149c393ebed395dd0bd74856403c73d4dfa49d4805b",
    "size": 70728832
   },
   {
-   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b6/patch2.pck",
-   "sha256": "679ee2c00ab51bf822e21d89fb118ab11518cbb3ecf4c123ab4d891a2876428d",
-   "size": 34297112
+   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b7/patch2.pck",
+   "sha256": "35e7298912e13eadff0fcfdf1e81d74f1f76815d6d5a60acbed7bea79a845ef8",
+   "size": 34340072
   }
  ],
  "apk": "https://gofile.io/d/Y5hxJ6ng"

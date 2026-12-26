@@ -1,4 +1,5 @@
 extends Node3D
+const MT := preload("res://scripts/paint.gd")
 # The game itself: yard, missions, sandbox, objectives, menus, wrist display, saving.
 var mode := "boot"  # hub play free load
 var mission := -1
@@ -49,8 +50,28 @@ var autosave := 0.0
 var intro := false
 var again: Array = []
 
+# g.gd cannot change through an update, so settings and save rules newer than 3.0 are handled here
+const NEW_OPTS := {"sharp": 1.0, "edge": 2}
+func settle() -> void:
+	var j = JSON.parse_string(FileAccess.get_file_as_string(G.path)) if FileAccess.file_exists(G.path) else null
+	var was: Dictionary = j if j is Dictionary else {}
+	var o: Dictionary = was.get("opts", {})
+	for k in NEW_OPTS:
+		G.opts[k] = type_convert(o[k], typeof(NEW_OPTS[k])) if o.has(k) else NEW_OPTS[k]
+	G.opts.sharp = clampf(G.opts.sharp, 0.7, 1.5)
+	G.opts.edge = clampi(G.opts.edge, 0, 3)
+	var v := maxi(int(was.get("v", 0)), int(was.get("save", {}).get("v", 0)))
+	if v < 4:  # the raid used to be number 10, where a new mission sits now
+		for k in G.save:
+			if G.save[k] is Dictionary and G.save[k].has("10"):
+				if not G.save[k].has("99"):
+					G.save[k]["99"] = G.save[k]["10"]
+				G.save[k].erase("10")
+	G.save["v"] = 4
 func _ready() -> void:
 	G.game = self
+	settle()
+	MT.setup()
 	process_physics_priority = 5
 	var fx := Node3D.new()
 	fx.set_script(load("res://scripts/fx.gd"))
@@ -80,7 +101,7 @@ func _ready() -> void:
 		var b := BoxMesh.new()
 		b.size = Vector3(0.003, 0.003, 1)
 		l.mesh = b
-		l.material_override = Mats.glow(Color(0.35, 0.7, 1.0, 0.8), null, true)
+		l.material_override = MT.glow(Color(0.35, 0.7, 1.0, 0.8), null, true)
 		l.visible = false
 		add_child(l)
 		var d := MeshInstance3D.new()
@@ -88,7 +109,7 @@ func _ready() -> void:
 		s.radius = 0.008
 		s.height = 0.016
 		d.mesh = s
-		d.material_override = Mats.glow(Color(0.8, 0.93, 1.0), null, true)
+		d.material_override = MT.glow(Color(0.8, 0.93, 1.0), null, true)
 		d.visible = false
 		add_child(d)
 		lasers.append([l, d, false])
@@ -98,7 +119,7 @@ func _ready() -> void:
 	c.bottom_radius = 0.05
 	c.height = 7.0
 	beacon.mesh = c
-	beacon.material_override = Mats.glow(Color(0.3, 0.7, 1.0, 0.28))
+	beacon.material_override = MT.glow(Color(0.3, 0.7, 1.0, 0.28))
 	beacon.visible = false
 	add_child(beacon)
 	make_wrist()
@@ -741,7 +762,7 @@ func add_bomb(at: Vector3) -> void:
 	G.world.add_child(b)
 	b.global_position = at
 	var P: Dictionary = G.models.pickups.BreachCharge
-	var m := Mats.inst(P.mesh)
+	var m := MT.inst(P.mesh)
 	m.scale = Vector3.ONE * 1.5
 	m.position.y = P.half.y * 1.5
 	b.add_child(m)

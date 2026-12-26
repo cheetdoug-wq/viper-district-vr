@@ -1,6 +1,6 @@
 class_name Data
-const VERSION := "4.0"
-const BUILD := 6  # goes up with every update
+const VERSION := "4.0.1"
+const BUILD := 7  # goes up with every update
 const APK := 4  # the installed app this code was made for
 const GUNS := {
 	"Handgun": {"label": "Service Pistol", "anim": "pistol", "auto": false, "rate": 0.10, "dmg": 38.0, "mag": 15, "spread": 0.004, "kick": 1.0, "muzzle": Vector3(0.1038, 0.0238, 0), "palm": Vector3(-0.0295, -0.0266, -0.0148), "price": 0, "snd": "pistol", "mass": 1.0, "bolt": 0.0317, "bolt_at": Vector3(-0.0229, 0.0229, 0), "bolt_len": 0.0264, "eject": Vector3(0.0317, 0.0282, 0.0088), "holster": "hip", "zone": 0.10, "grip_mag": true, "info": "Accurate sidearm. Always with you.", "sight": Vector3(-0.0194, 0.0312, 0), "sight_k": 0.62, "tip": "SuppP", "light": Vector3(0.0792, -0.0026, 0)},
