@@ -19,7 +19,7 @@ You only do this once. After that the game looks here for `update/version.json` 
 3. `GODOT=/path/to/godot tools/release_update.sh 5 3.1 "What changed"`
 4. Commit `update/` and push.
 
-`base/full.pck` holds what is inside the APK people installed. It is too big for GitHub, so make it once with `tools/make_base.sh` from the commit that APK was built from (tag `v3.0`).
+`base/full.pck` holds what is inside the APK people installed. It is too big for GitHub, so make it once with `tools/make_base.sh` from the commit that APK was built from (for 3.0 that is commit `d858744`).
 
 A new APK is only needed when the engine, a permission, or the list of `class_name` scripts changes. Then set `APK`, `BUILD` in `scripts/boot.gd` and `version/code` to the new number.
 
