@@ -18,11 +18,13 @@ Breach locked doors, shout suspects down, watch for the ones who fake it, cuff t
 
 ## Install
 
-1. Download the newest APK (link in [`update/version.json`](update/version.json), field `apk`).
-2. Turn on developer mode for the headset in the Meta Horizon phone app.
-3. Install the APK with SideQuest or `adb install -r ViperDistrictVR.apk`.
+**[Download ViperDistrictVR.apk](https://github.com/cheetdoug-wq/viper-district-vr/raw/main/ViperDistrictVR.apk)** (32 MB)
 
-You only do this once. After that the game looks here for `update/version.json` every time it starts, downloads new builds in the background and switches them on at the next start. This repository has to stay **public** for that to work.
+1. Turn on developer mode for the headset in the Meta Horizon phone app.
+2. Install the APK with SideQuest or `adb install -r ViperDistrictVR.apk`.
+3. Open the game on Wi-Fi. The first start downloads the game itself (about 600 MB) and shows how far it is. If it gets cut off, it goes on where it stopped.
+
+You only do this once. After that the game looks at this repository every time it starts, downloads new versions in the background and switches them on at the next start. The repository has to stay **public** for that to work.
 
 ## Put out an update
 
@@ -31,9 +33,11 @@ You only do this once. After that the game looks here for `update/version.json` 
 3. `GODOT=/path/to/godot tools/release_update.sh 7 4.0.1 "What changed"`
 4. Commit `update/` and push. Big updates are cut into several packs by themselves, because GitHub takes files up to 100 MB.
 
-`base/full.pck` holds what is inside the APK people installed. It is too big for GitHub, so make it once with `tools/make_base.sh` from the commit that APK was built from (for 3.0 that is commit `d858744`).
+`base/full.pck` holds what is inside the first big APK (version 3.0, commit `d858744`), and every update is made against it. It is too big for GitHub in one piece: `tools/make_full.sh` cuts it up into `update/base4/`, which is what the small APK downloads.
 
-A new APK is only needed when the engine, a permission, or the list of `class_name` scripts changes. Then set `APK`, `BUILD` in `scripts/boot.gd` and `version/code` to the new number.
+The APK itself only needs a new build when the engine, a permission or something in `installer/` changes: `tools/make_installer.sh <version code> <version name>`.
+
+`scripts/g.gd`, `scripts/mats.gd`, `scripts/boot.gd` and `project.godot` load before an update is switched on, so an update can't change them. The release script stops you if you try.
 
 If an update fails to start three times, the game drops it and goes back to the version before.
 
