@@ -1,5 +1,9 @@
 # Viper District VR
 
+## [⬇ DOWNLOAD THE APP (ViperDistrictVR.apk)](https://github.com/cheetdoug-wq/viper-district-vr/raw/main/ViperDistrictVR.apk)
+
+Install it once. When this repository gets an update, the app gets it by itself.
+
 A police tactical shooter for Meta Quest 2, 3, 3S and Pro. Built with Godot 4.5.1 and OpenXR.
 
 Breach locked doors, shout suspects down, watch for the ones who fake it, cuff them or fight them, drive the cruisers, and chase a truck from the door of a police helicopter before you finish it on the ground.
