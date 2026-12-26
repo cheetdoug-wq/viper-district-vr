@@ -30,6 +30,7 @@ for x in names:
     d=open(f'update/b{b}/{x}','rb').read()
     if len(d)>95*2**20: sys.exit(f'{x} is too big for GitHub')
     parts.append({'url':f'{root}/b{b}/{x}','sha256':hashlib.sha256(d).hexdigest(),'size':len(d)})
-json.dump({'version':v,'build':int(b),'base':int(base),'notes':notes,'parts':parts,'apk':json.load(open('update/version.json')).get('apk','')},open('update/version.json','w'),indent=1)
+old=json.load(open('update/version.json'))
+json.dump({'version':v,'build':int(b),'base':int(base),'notes':notes,'parts':parts,'apk':old.get('apk',''),'full':old.get('full',[])},open('update/version.json','w'),indent=1)
 print(f'update {v} ready, {n/2**20:.1f} MB. Commit update/ and push, and every headset picks it up.')
 P

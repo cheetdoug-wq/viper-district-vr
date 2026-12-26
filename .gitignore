@@ -6,3 +6,6 @@ android/
 *.keystore
 *.pck
 !update/**/*.pck
+
+# the small self-updating app people install
+!/ViperDistrictVR.apk

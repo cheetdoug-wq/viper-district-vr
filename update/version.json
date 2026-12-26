@@ -20,5 +20,32 @@
    "size": 34340072
   }
  ],
- "apk": "https://gofile.io/d/Y5hxJ6ng"
+ "apk": "https://gofile.io/d/Y5hxJ6ng",
+ "full": [
+  {
+   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/base4/patch0.pck",
+   "sha256": "12577cd30241d7f4bdc7f4632a4e63c5802c469c14df3a58d84052efcc7e4309",
+   "size": 93245712
+  },
+  {
+   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/base4/patch1.pck",
+   "sha256": "e123cbb7404f50ab6e558ff5c1f03de04e176c31f2d1b7ad2ae90a5692783480",
+   "size": 92298544
+  },
+  {
+   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/base4/patch2.pck",
+   "sha256": "8c63256ddf2e6e5763152e18b472fccf9d281f468649947b73311d161ca423e5",
+   "size": 94349676
+  },
+  {
+   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/base4/patch3.pck",
+   "sha256": "68354a042a84f867e8d07474f85cc5c5104bacff861bccc362021abd7aeb95d3",
+   "size": 91593488
+  },
+  {
+   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/base4/patch4.pck",
+   "sha256": "fc10ae01c73f8f5b51e7486e27d60afa33f91430f096e512293adca5c308fd7d",
+   "size": 46689628
+  }
+ ]
 }
