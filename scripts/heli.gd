@@ -1,0 +1,264 @@
+class_name Heli
+extends AnimatableBody3D
+# The police helicopter. You ride in the open right-hand door; the pilot follows the chase, then sets you down.
+var rider = null  # Player
+var driver = null  # nobody but the pilot flies it
+var linear_velocity := Vector3.ZERO
+var angular_velocity := Vector3.ZERO
+var state := "follow"  # follow, bring, land, down, away
+var chase: Car = null
+var trail: PackedVector3Array = []
+var pos := Vector3.ZERO
+var yaw := 0.0
+var tilt := Vector2.ZERO
+var pad := Vector3.ZERO
+var rotor: Node3D
+var tail: Node3D
+var disc: MeshInstance3D
+var snd: AudioStreamPlayer3D
+var spin := 1.0
+var t := 0.0
+var down_t := 0.0
+var seat_at := Vector3(1.02, 2.10, 1.18)
+var pilot: Body
+var cols: Array = []
+
+func setup() -> Heli:
+	sync_to_physics = false
+	collision_layer = 0
+	collision_mask = 0
+	var H: Dictionary = load("res://gen/heli.res").d
+	add_child(Mats.inst(H.Heli))
+	add_child(Mats.inst(H.HeliIn))
+	rotor = Node3D.new()
+	add_child(rotor)
+	rotor.add_child(Mats.inst(H.HeliRotor))
+	tail = Node3D.new()
+	add_child(tail)
+	tail.position = H.tail
+	tail.add_child(Mats.inst(H.HeliTail))
+	disc = MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(16.1, 16.1)
+	disc.mesh = q
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_texture = _disc_tex()
+	m.albedo_color = Color(0.05, 0.05, 0.06, 0.5)
+	disc.material_override = m
+	disc.rotation.x = -PI / 2
+	disc.position.y = 4.5
+	add_child(disc)
+	for b in [[Vector3(4.6, 0.25, 2.3), Vector3(1.6, 0.70, 0)], [Vector3(1.6, 1.7, 2.6), Vector3(-1.0, 1.6, 0)], [Vector3(1.6, 1.4, 2.2), Vector3(3.2, 1.5, 0)], [Vector3(6.4, 0.7, 0.7), Vector3(-5.4, 1.9, 0)], [Vector3(4.8, 0.3, 2.4), Vector3(0.9, 2.6, 0)]]:
+		var c := CollisionShape3D.new()
+		var s := BoxShape3D.new()
+		s.size = b[0]
+		c.shape = s
+		c.position = b[1]
+		add_child(c)
+	pilot = Body.new().setup("criminal", {"who": "Pilot_Male_01"}, true)
+	add_child(pilot)
+	snd = AudioStreamPlayer3D.new()
+	snd.stream = G.looped(G.stream("rotor"))
+	snd.unit_size = 9
+	snd.volume_db = -9
+	add_child(snd)
+	snd.position = Vector3(0, 3.6, 0)
+	return self
+static func _disc_tex() -> ImageTexture:
+	var im := Image.create(128, 128, true, Image.FORMAT_RGBA8)
+	for y in 128:
+		for x in 128:
+			var p := Vector2(x - 63.5, y - 63.5) / 64.0
+			var l := p.length()
+			im.set_pixel(x, y, Color(1, 1, 1, clampf((1.0 - l) * 20.0, 0, 1) * (0.55 + 0.45 * smoothstep(0.86, 0.9, l)) * smoothstep(0.05, 0.2, l) * 0.42))
+	im.generate_mipmaps()
+	return ImageTexture.create_from_image(im)
+func _ready() -> void:
+	snd.play()
+	pose_pilot()
+func pose_pilot() -> void:
+	pilot.sit(Vector3(2.30, 2.22, -0.64), PI / 2)
+
+# ---- the same few things a car offers whoever sits in it
+func point_vel(p: Vector3) -> Vector3:
+	return linear_velocity + angular_velocity.cross(p - global_position)
+func seat(P: Player) -> void:
+	var s := global_transform.orthonormalized() * Transform3D(Basis(Vector3.UP, PI), seat_at)
+	P.global_position = s.origin - Vector3.UP * 0.8
+	P.global_rotation = Vector3.ZERO
+	P.origin.global_transform = s * P.seat_fix
+	P.velocity = Vector3.ZERO
+func grab(_h: Hand) -> bool:
+	return false
+func unhold(_h: Hand) -> void:
+	pass
+func board(P: Player) -> void:
+	rider = P
+	P.car = self
+	P.col.disabled = true
+	P.velocity = Vector3.ZERO
+	P.climbers.clear()
+	P.recentre_seat()
+	seat(P)
+	P.turn(0)
+func leave() -> void:
+	if rider == null or state != "down":
+		return
+	var P: Player = rider
+	rider = null
+	P.car = null
+	P.col.disabled = false
+	var p := to_global(Vector3(1.0, 0.0, 3.0))
+	var y := P.head_yaw()
+	P.origin.global_transform = Transform3D(Basis(Vector3.UP, y - atan2(-(-P.cam.transform.basis.z).x, -(-P.cam.transform.basis.z).z)), P.origin.global_position)
+	P.teleport(Vector3(p.x, pad.y + 0.03, p.z), y)
+	collision_layer = 1
+	G.game.heli_left()
+
+# ---- flying
+func start(c: Car) -> void:
+	chase = c
+	var f := c.global_basis.x
+	pos = c.global_position - f * 17.0 + Vector3.UP * 14.0
+	trail = [c.global_position - f * 17.0, c.global_position]
+	yaw = want_yaw()
+	global_transform = Transform3D(Basis(Vector3.UP, yaw), pos)
+func want_yaw() -> float:
+	# the right-hand door looks past the car; the nose stays 55 degrees off to the left of it
+	var d := chase.global_position - pos
+	return atan2(-d.z, d.x) + 0.96 if Vector2(d.x, d.z).length() > 2.0 else yaw
+func bring_down(at: Vector3) -> void:
+	pad = at
+	state = "bring"
+func roofs(p: Vector3) -> float:
+	# how high the houses under p and just ahead go
+	var top := 0.0
+	for o in [Vector3.ZERO, Vector3(9, 0, 0), Vector3(-9, 0, 0), Vector3(0, 0, 9), Vector3(0, 0, -9)]:
+		var h: Dictionary = G.world.ray(p + o + Vector3.UP * 60.0, p + o + Vector3.DOWN * 60.0, 1, [get_rid()])
+		if h:
+			top = maxf(top, h.position.y)
+	return top
+var roof := 0.0
+var roof_t := 0.0
+var room := Vector3.ZERO  # away from walls the rotor gets close to
+var room_t := 0.0
+var shove := Vector3.ZERO
+var goal0 := Vector3.INF
+var ease_v := Vector3.ZERO
+func _physics_process(dt: float) -> void:
+	t += dt
+	var goal := pos
+	var top_v := 21.0
+	var wy := yaw
+	roof_t -= dt
+	match state:
+		"follow", "away":
+			if chase == null or not is_instance_valid(chase):
+				goal = pos + Vector3.UP
+			else:
+				var c := chase.global_position
+				if trail.is_empty() or trail[trail.size() - 1].distance_to(c) > 2.0:
+					trail.append(c)
+				# stay a few houses behind, over the street it drove down
+				var back := 17.0 if state == "follow" else 26.0
+				var left := back
+				var p := c
+				var i := trail.size() - 1
+				while i >= 0:
+					var d := p.distance_to(trail[i])
+					if d >= left:
+						p = p.lerp(trail[i], left / maxf(d, 0.01))
+						break
+					left -= d
+					p = trail[i]
+					i -= 1
+				if i > 4:
+					trail = trail.slice(i - 3)
+				room_t -= dt
+				if room_t <= 0.0:
+					room_t = 0.12
+					room = Vector3.ZERO
+					var q := pos + Vector3.UP * 4.4 + linear_velocity * 0.35
+					for a in 8:
+						var o := Vector3(cos(a * TAU / 8), 0, sin(a * TAU / 8))
+						var h: Dictionary = G.world.ray(q, q + o * 11.0, 1, [get_rid()])
+						if h:
+							room -= o * maxf(0.0, 10.2 - q.distance_to(h.position))
+				shove = shove.lerp((room * 1.6).limit_length(6.0), 1.0 - exp(-4.0 * dt))
+				goal = Vector3(p.x, 13.0 if state == "follow" else 27.0, p.z) + shove
+				wy = want_yaw()
+		"bring":
+			var to := pad - pos
+			to.y = 0
+			if roof_t <= 0.0:
+				roof_t = 0.3
+				roof = maxf(roofs(pos), roofs(pos + to.limit_length(14.0)))
+			goal = Vector3(pad.x, maxf(16.0, roof + 9.0), pad.z)
+			if pos.y < roof + 5.0:
+				goal = Vector3(pos.x, goal.y, pos.z)
+			if to.length() < 1.2:
+				state = "land"
+			elif to.length() > 8.0:
+				wy = atan2(-to.z, to.x)
+		"land":
+			goal = Vector3(pad.x, pad.y, pad.z)
+			top_v = clampf((pos.y - pad.y) * 0.9 + 0.6, 0.6, 5.0)
+			if pos.y < 9.0 and randf() < dt * 14.0:
+				var a := randf() * TAU
+				G.fx.emit("dust", Vector3(pos.x + cos(a) * 5.0, pad.y + 0.1, pos.z + sin(a) * 5.0), Vector3(cos(a), 0.15, sin(a)), 1.0)
+			if pos.y < pad.y + 0.05:
+				pos.y = pad.y
+				state = "down"
+				down_t = 0
+				linear_velocity = Vector3.ZERO
+				G.play("thud", pos, 1.0, 0.7)
+				G.game.heli_landed()
+		"down":
+			goal = pos
+			down_t += dt
+			if rider:
+				for h in [rider.L, rider.R]:
+					if h.pressed("a") and not (h.item is Gun) or down_t > 6.0:
+						leave()
+						break
+			elif G.player.global_position.distance_to(pos) > 11.0:
+				collision_layer = 0
+				state = "up"
+		"up":
+			goal = pad + Vector3.UP * 30.0
+			top_v = 6.0
+			if pos.y > 24.0:
+				state = "away"
+				trail = [Vector3(pos.x, 0, pos.z)]
+	var was := linear_velocity
+	if state != "down":
+		var lead := Vector3.ZERO
+		if state in ["follow", "away"]:  # match the speed of the spot it is holding on to
+			lead = (goal - goal0) / maxf(dt, 0.0001) if goal0 != Vector3.INF else Vector3.ZERO
+			ease_v = ease_v.lerp(lead.limit_length(22.0), 1.0 - exp(-5.0 * dt))
+			lead = ease_v
+			goal0 = goal
+		var v := ((goal - pos) * 1.1 + lead).limit_length(top_v)
+		var acc := 9.0 if state != "land" else 4.0
+		linear_velocity = linear_velocity.move_toward(v, acc * dt)
+		pos += linear_velocity * dt
+	var y0 := yaw
+	yaw += clampf(wrapf(wy - yaw, -PI, PI) * 1.4, -0.75, 0.75) * dt
+	angular_velocity = Vector3.UP * wrapf(yaw - y0, -PI, PI) / maxf(dt, 0.0001)
+	var b := Basis(Vector3.UP, yaw)
+	var a_ := b.inverse() * ((linear_velocity - was) / maxf(dt, 0.0001))
+	var lv := b.inverse() * linear_velocity
+	var k := 0.0 if state == "down" else 1.0
+	tilt = tilt.lerp(Vector2(clampf(lv.x * 0.004 + a_.x * 0.006, -0.08, 0.08), clampf(lv.z * 0.004 + a_.z * 0.006, -0.08, 0.08)) * k, 1.0 - exp(-1.6 * dt))
+	var bob := Vector3(sin(t * 0.9) * 0.05, sin(t * 1.3) * 0.07, cos(t * 0.7) * 0.05) * k
+	global_transform = Transform3D(b * Basis(Vector3(0, 0, 1), -tilt.x) * Basis(Vector3.RIGHT, tilt.y), pos + bob)
+func _process(dt: float) -> void:
+	if rider:
+		seat(rider)
+	rotor.rotation.y += dt * 31.0
+	tail.rotation.z += dt * 47.0
+	snd.pitch_scale = clampf(1.0 + linear_velocity.length() * 0.004, 0.5, 1.5) * lerpf(0.55, 1.0, G.slow)
+	snd.volume_db = -13.0 if rider else -7.0

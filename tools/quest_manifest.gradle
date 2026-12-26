@@ -1,0 +1,14 @@
+// The Meta store wants head tracking marked as required. The OpenXR plugin writes "false", so put it right in the merged manifest.
+// Used by adding this line at the end of android/build/build.gradle (after Project > Install Android Build Template):
+//   apply from: "../../tools/quest_manifest.gradle"
+tasks.configureEach { t ->
+    if (t.name ==~ /process.*(MainManifest|ManifestForPackage|ReleaseManifest)/) {
+        t.doLast {
+            fileTree("$buildDir/intermediates") { include "**/AndroidManifest.xml" }.each { f ->
+                def s = f.getText("UTF-8")
+                def r = s.replaceAll(/(?s)(<uses-feature[^>]*vr\.headtracking"[^>]*android:required=)"false"/, '$1"true"')
+                if (r != s) f.write(r, "UTF-8")
+            }
+        }
+    }
+}

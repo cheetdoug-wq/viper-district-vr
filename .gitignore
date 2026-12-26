@@ -1,0 +1,8 @@
+.godot/
+base/
+android/
+*.apk
+*.idsig
+*.keystore
+*.pck
+!update/**/*.pck

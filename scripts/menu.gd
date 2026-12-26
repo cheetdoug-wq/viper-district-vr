@@ -1,0 +1,509 @@
+class_name Menu
+extends Panel3D
+# The game menu: missions, sandbox, armoury, settings, calibration.
+const TABS := [["missions", "Missions"], ["sandbox", "Sandbox"], ["armoury", "Armoury"], ["settings", "Settings"], ["calibrate", "Calibrate"]]
+const TOP := 104.0
+const DEEP := Color(0.016, 0.024, 0.042)
+const EDGE := Color(0.105, 0.150, 0.230)
+var page := "missions"
+var main: Control
+var sel := 0
+var cal := 0
+var cat := "Guns"
+var sec := "Comfort"
+var gun := ""
+var shown := ""
+var dot: Control
+var lights: Array = []
+func open_up() -> Menu:
+	setup(Vector2i(1360, 850), Vector2(1.45, 0.906))
+	draw()
+	return self
+func go(p: String) -> void:
+	page = p
+	draw()
+var up_s := ""
+func _process(_dt: float) -> void:
+	if page == "settings" and sec == "Updates" and G.game.updater.words() != up_s:
+		up_s = G.game.updater.words()
+		draw()
+	for i in lights.size():  # the light bar on the roof of the menu
+		if is_instance_valid(lights[i]):
+			var k := 0.5 + 0.5 * sin(G.now * 5.0 + i * PI)
+			lights[i].modulate.a = 0.30 + 0.70 * k * k
+static func pic(n: String) -> Texture2D:
+	var p := "res://img/%s.png" % n
+	return load(p) if ResourceLoader.exists(p) else null
+static func grad(a: Color, b: Color, down := false) -> GradientTexture2D:
+	var g := Gradient.new()
+	g.set_color(0, a)
+	g.set_color(1, b)
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.width = 64
+	t.height = 64
+	t.fill_to = Vector2(0, 1) if down else Vector2(1, 0)
+	return t
+func image(t: Texture2D, x: float, y: float, w: float, h: float, on: Control = null, cover := false) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = t
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED if cover else TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r.position = Vector2(x, y)
+	r.size = Vector2(w, h)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	(on if on else main).add_child(r)
+	return r
+func text(on: Control, tx: String, x: float, y: float, sz := 24, c := TXT, bold := false, w := 0.0, al := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+	var l := label(tx, sz, c, bold)
+	l.position = Vector2(x, y)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if w > 0:
+		l.size = Vector2(w, 0)
+		l.custom_minimum_size = Vector2(w, 0)
+		l.horizontal_alignment = al
+	on.add_child(l)
+	return l
+func flat(on: Control, x: float, y: float, w: float, h: float, st: StyleBoxFlat) -> Panel:
+	var p := Panel.new()
+	p.add_theme_stylebox_override("panel", st)
+	p.position = Vector2(x, y)
+	p.size = Vector2(w, h)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	on.add_child(p)
+	return p
+func skin(b: Button, n: Color, h: Color, r := 14, e := EDGE, eh := BLUE, w := 2) -> void:
+	b.add_theme_stylebox_override("normal", box(n, r, w, e))
+	b.add_theme_stylebox_override("hover", box(h, r, 3, eh))
+	b.add_theme_stylebox_override("pressed", box(h.lightened(0.1), r, 3, TXT))
+# a button that lifts a little when you point at it
+func card(x: float, y: float, w: float, h: float, f: Callable, on := false) -> Button:
+	var b := button("", f, 24, int(w), int(h))
+	put(b, x, y, w, h)
+	b.pivot_offset = Vector2(w, h) * 0.5
+	skin(b, Color(0.085, 0.165, 0.330) if on else CARD, Color(0.100, 0.170, 0.300), 16, BLUE if on else EDGE, BLUE, 3 if on else 2)
+	b.mouse_entered.connect(func(): b.z_index = 1; b.create_tween().tween_property(b, "scale", Vector2.ONE * 1.025, 0.09))
+	b.mouse_exited.connect(func(): b.z_index = 0; b.create_tween().tween_property(b, "scale", Vector2.ONE, 0.12))
+	return b
+func cta(tx: String, f: Callable, x: float, y: float, w: float, h := 76.0, sz := 30) -> Button:
+	var b := button(tx, f, sz, int(w), int(h))
+	skin(b, Color(0.105, 0.400, 0.940), Color(0.230, 0.530, 1.0), 16, Color(0.35, 0.62, 1.0), TXT)
+	return put(b, x, y, w, h)
+func draw() -> void:
+	for c in root.get_children():
+		c.queue_free()
+	lights.clear()
+	var W := float(size_px.x)
+	var bg := ColorRect.new()
+	bg.color = BG
+	bg.size = Vector2(size_px)
+	root.add_child(bg)
+	image(grad(Color(0.045, 0.075, 0.135), Color(0.018, 0.026, 0.046), true), 0, 0, W, size_px.y, root, true)
+	# top bar
+	image(grad(DEEP, DEEP), 0, 0, W, TOP - 8, root, true)
+	text(root, "VIPER", 30, 17, 44, TXT, true)
+	text(root, "DISTRICT", 42 + font_b.get_string_size("VIPER", HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x, 17, 44, BLUE, true)
+	text(root, "Precinct 17", 32, 65, 18, DIM)
+	for i in 2:
+		var l := image(grad(Color(1.0, 0.13, 0.12), Color(1.0, 0.13, 0.12, 0.0)) if i == 0 else grad(Color(0.10, 0.35, 1.0, 0.0), Color(0.10, 0.35, 1.0)), i * W * 0.5, TOP - 8, W * 0.5, 5, root, true)
+		lights.append(l)
+	var x := 408.0
+	for k in TABS:
+		var w := 146.0 if k[1].length() > 7 else 138.0
+		var b := button(k[1], go.bind(k[0]), 24, int(w), 62)
+		b.position = Vector2(x, 18)
+		b.size = Vector2(w, 62)
+		var on: bool = page == k[0]
+		skin(b, Color(0.105, 0.300, 0.680) if on else Color(0.030, 0.045, 0.075), Color(0.100, 0.200, 0.380), 14, BLUE if on else EDGE)
+		if not on:
+			b.add_theme_color_override("font_color", Color(0.76, 0.83, 0.93))
+		root.add_child(b)
+		x += w + 8
+	var c := text(root, "$%d" % int(G.save.cash), W - 214, 28, 32, GOLD, true, 184, HORIZONTAL_ALIGNMENT_RIGHT)
+	c.clip_text = true
+	main = Control.new()
+	main.position = Vector2(30, TOP + 16)
+	main.size = Vector2(W - 60, size_px.y - TOP - 40)
+	root.add_child(main)
+	call("p_" + page)
+	# way out
+	var bx := 1300.0
+	if G.game.menu == self:
+		bx -= 170
+		put(button("Close", func(): G.game.toggle_menu(), 23, 160, 58), bx, 650, 170, 58)
+	if G.game.mode != "hub":
+		bx -= 240
+		put(button("Back to the yard", func(): G.game.to_hub(), 23, 228, 58), bx, 650, 228, 58)
+	if shown != page:
+		shown = page
+		main.modulate.a = 0.0
+		main.position.y += 22
+		var t := main.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		t.tween_property(main, "modulate:a", 1.0, 0.16)
+		t.tween_property(main, "position:y", main.position.y - 22, 0.20)
+func put(n: Control, x: float, y: float, w := 0.0, h := 0.0) -> Control:
+	n.position = Vector2(x, y)
+	if w > 0:
+		n.size = Vector2(w, h if h > 0 else n.size.y)
+		n.custom_minimum_size = n.size
+	main.add_child(n)
+	return n
+func para(tx: String, x: float, y: float, w: float, sz := 24, c := DIM, on: Control = null) -> Label:
+	var l := label(tx, sz, c)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.position = Vector2(x, y)
+	l.size = Vector2(w, 10)
+	l.custom_minimum_size = Vector2(w, 0)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	(on if on else main).add_child(l)
+	return l
+
+# ---- missions: a wall of places on the left, the job on the right
+func p_missions() -> void:
+	var M: Array = Data.MISSIONS + [Data.RAID]
+	var cw := 196.0
+	var ch := 206.0
+	for i in M.size():
+		var m: Dictionary = M[i]
+		var b := card((i % 4) * (cw + 11), (i / 4) * (ch + 10), cw, ch, func(): sel = i; draw(), i == sel)
+		image(pic("m_" + (m.map if not m.has("raid") else "Raid")), 6, 6, cw - 12, 122, b, true)
+		var done: bool = G.save.done.has(str(i)) and not m.has("raid")
+		var tag := "New" if m.has("raid") else "Done" if done else "$%d" % m.pay
+		var tw := 30.0 + tag.length() * 13.0
+		flat(b, cw - tw - 14, 14, tw, 34, box(Color(0.05, 0.34, 0.18, 0.95) if done else Color(0.02, 0.03, 0.05, 0.86), 10, 0))
+		text(b, tag, cw - tw - 14, 17, 21, Color(0.70, 1.0, 0.80) if done else GOLD, true, tw, HORIZONTAL_ALIGNMENT_CENTER)
+		text(b, m.title, 13, 134, 21, TXT, true, cw - 20).clip_text = true
+		text(b, "Anywhere in the city" if m.has("raid") else Data.MAPS[m.map].title if m.map != "Hub" else "Outside the yard", 13, 164, 16, DIM, false, cw - 20).clip_text = true
+	var m: Dictionary = M[sel]
+	var X := 832.0
+	flat(main, X, 0, 468, 638, box(CARD, 18, 2, EDGE))
+	image(pic("m_" + (m.map if not m.has("raid") else "Raid")), X + 8, 8, 452, 206, null, true)
+	image(grad(Color(0.065, 0.090, 0.140, 0.0), Color(0.065, 0.090, 0.140, 1.0), true), X + 8, 110, 452, 106, null, true)
+	text(main, m.title, X + 26, 158, 40, TXT, true)
+	para(m.brief, X + 26, 216, 420, 23, Color(0.82, 0.87, 0.94))
+	var y := 382.0
+	for g in m.goals:
+		flat(main, X + 26, y + 5, 22, 22, box(Color(0, 0, 0, 0), 7, 3, BLUE))
+		text(main, G.game.goal_text(g), X + 60, y, 23, TXT)
+		y += 34
+	if G.save.best.has(str(sel)):
+		text(main, "Best time  %d:%02d" % [int(G.save.best[str(sel)]) / 60, int(G.save.best[str(sel)]) % 60], X + 60, y, 21, GREEN)
+	flat(main, X + 24, 482, 420, 58, box(DEEP, 14, 2, EDGE))
+	for i in 3:
+		var b := button(["Rookie", "Officer", "Veteran"][i], func(): G.opts.diff = i; G.write(); draw(), 22, 136, 50)
+		var on := int(G.opts.diff) == i
+		skin(b, Color(0.105, 0.300, 0.680) if on else DEEP, Color(0.100, 0.200, 0.380), 11, BLUE if on else DEEP)
+		put(b, X + 28 + i * 138, 486, 136, 50)
+	cta("Start mission", func(): G.game.start(sel), X + 24, 552, 420)
+
+# ---- after the job
+func p_report() -> void:
+	var r: Dictionary = G.game.report
+	if r.is_empty():
+		return p_missions()
+	var g: String = r.grade
+	var c: Color = {"S": GOLD, "A": GREEN, "B": BLUE, "C": Color(0.95, 0.75, 0.4), "D": Color(1.0, 0.35, 0.3)}[g]
+	flat(main, 0, 0, 420, 638, box(CARD, 18, 2, EDGE))
+	image(pic("m_" + r.map), 8, 8, 404, 190, null, true)
+	image(grad(Color(0.065, 0.090, 0.140, 0.0), Color(0.065, 0.090, 0.140, 1.0), true), 8, 94, 404, 106, null, true)
+	text(main, g, 0, 196, 230, c, true, 420, HORIZONTAL_ALIGNMENT_CENTER)
+	text(main, "%d / 100" % r.score, 0, 490, 34, TXT, true, 420, HORIZONTAL_ALIGNMENT_CENTER)
+	text(main, r.title, 0, 552, 28, DIM, true, 420, HORIZONTAL_ALIGNMENT_CENTER)
+	text(main, "After-action report", 460, 4, 40, TXT, true)
+	var y := 74.0
+	for l in [["Suspects arrested", str(r.arrests), 1 if r.arrests else 0], ["Suspects down", str(r.kills), 0], ["Hostages freed", str(r.saved), 1 if r.saved else 0], ["Civilians lost", str(r.lost), -1 if r.lost else 1], ["Shots at people who were no threat", str(r.wrong), -1 if r.wrong else 1], ["Officers lost", str(r.men), -1 if r.men else 1], ["Doors breached", str(r.kicked), 0], ["Time", "%d:%02d" % [int(r.clock) / 60, int(r.clock) % 60], 0], ["Grade bonus", "%s$%d" % ["-" if r.bonus < 0 else "+", absi(r.bonus)], signi(r.bonus)], ["Paid", "$%d" % r.pay, 0]]:
+		flat(main, 460, y, 838, 46, box(CARD, 10, 0))
+		text(main, l[0], 480, y + 8, 23, TXT)
+		text(main, l[1], 1060, y + 6, 25, [Color(1.0, 0.45, 0.4), TXT, GREEN][l[2] + 1], true, 220, HORIZONTAL_ALIGNMENT_RIGHT)
+		y += 51
+	para("Arrests score higher than body bags. Shooting anyone who isn't a threat costs you.", 460, y + 6, 800, 20)
+	cta("Run it again", func(): G.game.start(r.i), 460, 650, 260, 62, 25)
+
+# ---- sandbox
+func p_sandbox() -> void:
+	var cats := ["Guns", "Melee", "People", "Cars", "Throwables", "Stuff", "Maps"]
+	flat(main, 0, 0, 1300, 66, box(DEEP, 16, 2, EDGE))
+	for i in cats.size():
+		var b := button(cats[i], func(): cat = cats[i]; draw(), 23, 180, 54)
+		var on: bool = cat == cats[i]
+		skin(b, Color(0.105, 0.300, 0.680) if on else DEEP, Color(0.100, 0.200, 0.380), 12, BLUE if on else DEEP)
+		put(b, 6 + i * 184.5, 6, 181, 54)
+	var L := []  # name, picture, what it does
+	match cat:
+		"Guns":
+			for g in Data.GUNS:
+				L.append([Data.GUNS[g].label, "i_" + g, G.game.spawn_front.bind("gun", g)])
+		"Melee":
+			for g in Data.MELEE:
+				L.append([Data.MELEE[g].label, "i_" + g, G.game.spawn_front.bind("melee", g)])
+		"People":
+			for g in Data.KINDS:
+				L.append([Data.KINDS[g].name, "p_" + g, G.game.spawn_front.bind("npc", g)])
+			L.append(["Training dummy", "p_dummy", G.game.spawn_front.bind("npc", "dummy")])
+		"Cars":
+			for g in Data.CARS:
+				L.append([Data.CARS[g], "c_" + g, G.game.spawn_front.bind("car", g)])
+		"Throwables", "Stuff":
+			for g in Data.PICKUPS:
+				if (Data.PICKUPS[g].has("nade") or g == "GasCan") == (cat == "Throwables"):
+					L.append([Data.PICKUPS[g].label, "i_" + g, G.game.spawn_front.bind("pickup", g)])
+		"Maps":
+			for g in Data.MAPS:
+				L.append([Data.MAPS[g].title, "m_" + g, G.game.free_roam.bind(g)])
+	var cols := 5 if L.size() <= 10 else 6 if L.size() <= 18 else 8
+	var rows := maxi(2 if cols == 5 else 3, ceili(float(L.size()) / cols))
+	var cw := 1300.0 / cols
+	var ch := minf(560.0 / rows, 230.0)
+	for i in L.size():
+		var b := card((i % cols) * cw + (0.0 if i % cols == 0 else 4.0), 80 + (i / cols) * ch, cw - 8, ch - 10, L[i][2])
+		var p := pic(L[i][1]) if L[i][1] != "" else null
+		var th := 34.0 if cols < 8 else 28.0
+		if p:
+			var place: bool = cat == "Maps"
+			image(p, 6 if place else 14, 6 if place else 10, cw - (20 if place else 36), ch - th - (24 if place else 28), b, place)
+		var l := text(b, L[i][0], 6, ch - th - 16, 23 if cols < 6 else 20 if cols < 8 else 17, TXT, true, cw - 20, HORIZONTAL_ALIGNMENT_CENTER)
+		l.clip_text = true
+	put(button("Clear the area", func(): G.game.clear_area(), 23, 210, 58), 0, 650, 210, 58)
+	toggle("Can't be hurt", 222, 650, func(): return G.player.god, func(v): G.player.god = v, 266, 58)
+	toggle("Endless ammo", 500, 650, func(): return G.player.endless, func(v): G.player.endless = v, 280, 58)
+func toggle(tx: String, x: float, y: float, get_: Callable, set_: Callable, w := 476, h := 62) -> void:
+	var on: bool = get_.call()
+	var b := button("", func(): set_.call(not on); G.write(); draw(), 24, w, h)
+	skin(b, CARD, Color(0.100, 0.170, 0.300))
+	put(b, x, y, w, h)
+	text(b, tx, 18, h * 0.5 - 16, 23)
+	var p := flat(b, w - 76, h * 0.5 - 16, 60, 32, box(Color(0.12, 0.42, 0.95) if on else Color(0.16, 0.20, 0.28), 16, 0))
+	flat(p, 31 if on else 3, 3, 26, 26, box(TXT if on else Color(0.62, 0.69, 0.80), 13, 0))
+func opt(tx: String, k: String, x: float, y: float, after := Callable()) -> void:
+	toggle(tx, x, y, func(): return G.opts[k], func(v): G.opts[k] = v; if after.is_valid(): after.call(), 506, 76)
+# a value you step through; the bar shows where you are
+func pick(tx: String, k: String, vals: Array, names: Array, x: float, y: float, after := Callable()) -> void:
+	var i := 0
+	for j in vals.size():
+		if absf(float(vals[j]) - float(G.opts[k])) < 0.001:
+			i = j
+	var f := func(s: int):
+		G.opts[k] = vals[clampi(i + s, 0, vals.size() - 1)]
+		if after.is_valid():
+			after.call()
+		G.write()
+		draw()
+	flat(main, x, y, 506, 76, box(CARD, 14, 2, EDGE))
+	text(main, tx, x + 18, y + 22, 23)
+	for s in [-1, 1]:
+		var b := button("–" if s < 0 else "+", func(): f.call(s), 28, 52, 56)
+		skin(b, Color(0.095, 0.135, 0.210), Color(0.100, 0.220, 0.420), 12)
+		put(b, x + (268 if s < 0 else 444), y + 10, 52, 56)
+	text(main, names[i], x + 322, y + 14, 23, GOLD, true, 120, HORIZONTAL_ALIGNMENT_CENTER)
+	flat(main, x + 332, y + 52, 100, 6, box(Color(0.16, 0.20, 0.28), 3, 0))
+	if i > 0:
+		flat(main, x + 332, y + 52, 100.0 * i / (vals.size() - 1), 6, box(BLUE, 3, 0))
+func p_settings() -> void:
+	var secs := ["Comfort", "Hands", "Gameplay", "Sound", "Updates", "Credits"]
+	for i in secs.size():
+		var b := button(secs[i], func(): sec = secs[i]; draw(), 26, 232, 70)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var on: bool = sec == secs[i]
+		skin(b, Color(0.105, 0.300, 0.680) if on else CARD, Color(0.100, 0.200, 0.380), 14, BLUE if on else EDGE)
+		put(b, 0, i * 82, 232, 70)
+	var pc := func(a: Array): return a.map(func(v): return "%d%%" % int(round(v * 100)))
+	var ten := [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
+	var A := func(): G.apply_audio()
+	var L := 260.0
+	var X := 260.0 + 520.0
+	var s := 88.0
+	match sec:
+		"Comfort":
+			pick("Turning", "turn", [0, 1], ["Snap", "Smooth"], L, 0)
+			pick("Snap angle", "snap", [15, 30, 45, 60, 90], ["15°", "30°", "45°", "60°", "90°"], X, 0)
+			pick("Smooth turn speed", "turn_speed", [80, 110, 140, 180, 230], ["Slow", "Calm", "Medium", "Fast", "Wild"], L, s)
+			opt("Comfort tunnel when moving", "vignette", X, s)
+			pick("Seated height boost", "height", [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6], ["Off", "10 cm", "20 cm", "30 cm", "40 cm", "50 cm", "60 cm"], L, s * 2)
+			opt("Left stick turns", "left", X, s * 2)
+		"Hands":
+			pick("Gun tilt", "gun_angle", range(-40, 45, 5), range(-40, 45, 5).map(func(v): return "%d°" % v), L, 0)
+			opt("Grip toggles instead of hold", "grip_toggle", X, 0)
+			opt("Weapons return when dropped", "weapon_back", L, s)
+			opt("Pull things from a distance", "pull", X, s)
+			opt("Skip racking the slide", "easy_reload", L, s * 2)
+			opt("Show my body", "body", X, s * 2)
+		"Gameplay":
+			pick("Gore", "gore", [0, 1, 2] if not Updater.store() else [0, 1], ["Off", "Blood", "Full"] if not Updater.store() else ["Off", "On"], L, 0)
+			opt("Unlock every gun", "unlock", X, 0, func(): G.game.restock())
+			opt("Ammo counter on guns", "ammo", L, s)
+			opt("Laser sight", "laser", X, s)
+			pick("Officers with you", "squad", [0, 1, 2, 3], ["Alone", "One", "Two", "Three"], L, s * 2)
+			opt("Suspects may fake giving up", "fake", X, s * 2)
+		"Sound":
+			pick("Overall volume", "master", ten, pc.call(ten), L, 0, A)
+			pick("Music", "music", ten, pc.call(ten), X, 0, A)
+			pick("Voices on the radio", "voice", ten, pc.call(ten), L, s, A)
+		"Updates":
+			var U: Updater = G.game.updater
+			text(main, "Viper District VR  %s" % Data.VERSION, L, 0, 34, TXT, true)
+			para(U.words() if U.words() != "" else "The game looks for a new version every time it starts.", L, 56, 1000, 26)
+			if U.state != "off":
+				opt("Update by itself", "updates", L, 170)
+				put(button("Look now", func(): U.check(); draw(), 25, 240, 62), X, 170, 240, 62)
+				para("New versions download in the background while you play and switch on the next time you open the game. Your guns, cash and settings stay.", L, 262, 1000, 22)
+		"Credits":
+			var C: Array = JSON.parse_string(FileAccess.get_file_as_string("res://credits.json"))
+			text(main, "Made with work by", L, 0, 32, TXT, true)
+			for i in C.size():
+				var x := L + (i / 13) * 520.0
+				var y := 54.0 + (i % 13) * 44.0
+				text(main, C[i].what, x, y, 17, TXT, true, 505).clip_text = true
+				text(main, "%s%s" % [C[i].by, "   " + C[i].licence if C[i].licence != "" else ""], x, y + 20, 15, DIM, false, 505).clip_text = true
+
+# ---- armoury
+func bar(on: Control, tx: String, k: float, x: float, y: float, w: float) -> void:
+	text(on, tx, x, y - 13, 16, DIM)
+	flat(on, x + 84, y - 4, w - 84, 7, box(Color(0.15, 0.20, 0.30), 4, 0))
+	flat(on, x + 84, y - 4, maxf(7.0, (w - 84) * clampf(k, 0.0, 1.0)), 7, box(BLUE, 4, 0))
+var bench := ""  # what is on the workbench: a gun, or "officer"
+func p_armoury() -> void:
+	if bench == "officer":
+		return p_officer()
+	if bench != "":
+		return p_bench()
+	var i := 0
+	for src in [Data.GUNS, Data.MELEE]:
+		for g in src:
+			var d: Dictionary = src[g]
+			var own: bool = G.game.owns(g)
+			var x := (i % 6) * 217.0
+			var y := (i / 6) * 320.0
+			flat(main, x, y, 210, 310, box(CARD, 16, 2, EDGE))
+			image(grad(Color(0.10, 0.15, 0.25, 0.85), Color(0.065, 0.090, 0.140, 0.0), true), x + 6, y + 6, 198, 120, null, true)
+			image(pic("i_" + g), x + 12, y + 10, 186, 108)
+			var nm := text(main, d.label, x + 14, y + 122, 21, TXT, true, 186)
+			nm.clip_text = true
+			if src == Data.GUNS:
+				bar(main, "Damage", d.dmg * d.get("pellets", 1) / 165.0, x + 14, y + 166, 184)
+				bar(main, "Speed", 0.085 / d.rate, x + 14, y + 188, 184)
+				bar(main, "Holds", d.mag / 32.0, x + 14, y + 210, 184)
+			else:
+				para(d.info, x + 14, y + 154, 184, 17)
+			if own and src == Data.GUNS:
+				cta("Customize", func(): bench = g; draw(), x + 12, y + 240, 186, 58, 23)
+			elif own:
+				text(main, "Yours", x, y + 255, 23, GREEN, true, 210, HORIZONTAL_ALIGNMENT_CENTER)
+			elif int(G.save.cash) >= d.price:
+				cta("$%d" % d.price, func(): G.game.buy(g, d.price, d.label), x + 12, y + 240, 186, 58, 25)
+			else:
+				var b := button("$%d" % d.price, func(): pass, 25, 186, 58)
+				b.disabled = true
+				put(b, x + 12, y + 240, 186, 58)
+			i += 1
+	var lv := int(G.save.armor)
+	text(main, "Vest", 0, 662, 26, TXT, true)
+	for k in 3:
+		flat(main, 74 + k * 46, 670, 40, 16, box(BLUE if k < lv else Color(0.15, 0.20, 0.30), 6, 0))
+	if lv < 3:
+		var b := button("Upgrade vest  $%d" % (1500 * (lv + 1)), func(): G.game.buy_armor(), 23, 280, 58)
+		b.disabled = int(G.save.cash) < 1500 * (lv + 1)
+		put(b, 230, 650, 280, 58)
+	cta("Your officer", func(): bench = "officer"; draw(), 524, 650, 240, 58, 23)
+func swatch(c, c2, x: float, y: float, on: bool, f: Callable, w := 58.0) -> void:
+	var b := button("", f, 20, int(w), 58)
+	var q: Color = Color(0.16, 0.17, 0.19) if c == null else (c as Color).linear_to_srgb()
+	skin(b, q, q.lightened(0.2), 12, GOLD if on else EDGE, BLUE, 5 if on else 2)
+	put(b, x, y, w, 58)
+	if c2 != null:
+		flat(b, w * 0.5, 12, w * 0.5 - 12, 34, box((c2 as Color).linear_to_srgb(), 6, 0))
+	if c == null:
+		text(b, "–", 0, 10, 26, TXT, true, w, HORIZONTAL_ALIGNMENT_CENTER)
+# a gun on the bench: sights, muzzle, grip, light, paint. The real thing turns next to the screen
+func p_bench() -> void:
+	var g := bench
+	var D: Dictionary = Data.GUNS[g]
+	var f: Dictionary = G.save.fit.get(g, {})
+	text(main, D.label, 0, 0, 40, TXT, true)
+	var y := 62.0
+	for slot in [["sight", "Sights"], ["tip", "Muzzle"], ["under", "Front grip"], ["light", "Light"]]:
+		if not D.has(slot[0]):
+			continue
+		text(main, slot[1], 0, y + 20, 24, DIM)
+		var x := 170.0
+		for o in Data.FIT[slot[0]]:
+			var on: bool = f.get(slot[0], "") == o[0]
+			var own: bool = o[2] == 0 or G.opts.unlock or ("%s:%s:%s" % [g, slot[0], o[0]]) in G.save.own
+			var b := button(o[1] if own else "%s  $%d" % [o[1], o[2]], func(): G.game.fit_gun(g, slot[0], o[0], o[2], o[1]), 22, 270, 66)
+			skin(b, Color(0.105, 0.300, 0.680) if on else CARD, Color(0.100, 0.200, 0.380), 14, BLUE if on else EDGE)
+			b.disabled = not own and int(G.save.cash) < o[2]
+			put(b, x, y, 270, 66)
+			x += 280
+		y += 80
+	text(main, "Finish", 0, y + 20, 24, DIM)
+	var cur := int(f.get("paint", 0))
+	for i in Data.PAINT.size():
+		var p: Array = Data.PAINT[i]
+		swatch(p[1], p[2], 170.0 + (i % 7) * 92, y + (i / 7) * 68, cur == i, func(): G.game.fit_gun(g, "paint", i, 0, p[0]), 82)
+	text(main, Data.PAINT[cur][0], 830, y + 20, 26, GOLD, true)
+	put(button("Back", func(): bench = ""; draw(), 26, 200, 62), 0, 646, 200, 62)
+	put(button("Strip it back", func(): G.save.fit.erase(g); G.write(); G.game.refit(g); draw(), 24, 220, 62), 214, 646, 220, 62)
+func p_officer() -> void:
+	text(main, "Your officer", 0, 0, 40, TXT, true)
+	var y := 74.0
+	for k in Data.LOOK:
+		var L: Array = Data.LOOK[k][1]
+		var cur := clampi(int(G.save.look.get(k, 0)), 0, L.size() - 1)
+		text(main, Data.LOOK[k][0], 0, y + 14, 25, TXT)
+		for i in L.size():
+			var c = L[i][1]
+			if k == "skin":
+				var s: Color = c if c != null else Color(1, 1, 1)
+				c = Color(0.46 * s.r, 0.25 * s.g, 0.17 * s.b)
+			swatch(c, null, 210.0 + i * 92, y, cur == i, func(): G.save.look[k] = i; G.write(); G.player.body.wear(G.save.look); G.game.rewear(); draw(), 82)
+		text(main, L[cur][0], 970, y + 14, 25, GOLD, true)
+		y += 96
+	put(button("Back", func(): bench = ""; draw(), 26, 200, 62), 0, 646, 200, 62)
+
+# ---- calibration
+const FIT_STEPS := [["Stand like a T", "Stand up straight and look ahead. Hold both arms straight out to the sides, then squeeze both triggers together.\n\nThis measures your height and your arms. Playing seated? Turn on the seated height boost in Settings first."],
+	["Let your arms hang", "Drop both arms and let them hang loose at your sides. Squeeze both triggers.\n\nYour holsters and belt go exactly where your hands land."],
+	["Point like a pistol", "Look at the blue dot below. Hold your right hand the way you'd really aim a pistol at it, then squeeze the right trigger.\n\nThis sets how guns sit in your hand."]]
+func p_calibrate() -> void:
+	if cal > 2:
+		return p_fit()
+	var s: Array = FIT_STEPS[cal]
+	for i in 3:
+		flat(main, i * 82, 14, 74, 10, box(BLUE if cal >= i else Color(0.15, 0.20, 0.30), 5, 0))
+	put(label("Step %d of 3" % (cal + 1), 24, BLUE, true), 0, 36)
+	put(label(s[0], 54, TXT, true), 0, 70)
+	para(s[1], 0, 156, 900, 30, TXT)
+	if cal == 2:
+		var d := Panel.new()
+		d.add_theme_stylebox_override("panel", box(BLUE, 26, 6, TXT))
+		put(d, 624, 500, 52, 52)
+		dot = d
+	if cal > 0:
+		put(button("Start again", func(): cal = 0; draw(), 26, 240, 68), 0, 645)
+	put(button("Skip this step", func(): cal += 1; draw(), 26, 260, 68), 256, 645)
+# fine tuning, with your own body standing next to the screen
+func p_fit() -> void:
+	text(main, "Look at your double. Move your hands: it should move just like you.", 0, 0, 27, TXT)
+	var X := 520.0
+	var s := 92.0
+	step("Hands forward", "hand_f", 1.0, -8, 8, "%d cm", 0, 56)
+	step("Hands up", "hand_u", 1.0, -8, 8, "%d cm", X, 56)
+	step("Hand size", "hand_s", 0.05, 0.8, 1.25, "%d%%", 0, 56 + s, 100.0)
+	step("Arm length", "arm", 0.02, 0.8, 1.3, "%d%%", X, 56 + s, 100.0)
+	step("Gun tilt", "gun_angle", 2.0, -45, 45, "%d°", 0, 56 + s * 2)
+	step("Gun turned in", "gun_yaw", 2.0, -30, 30, "%d°", X, 56 + s * 2)
+	step("Eye height", "eye", 0.01, 1.25, 2.05, "%d cm", 0, 56 + s * 3, 100.0)
+	step("Holster height", "hip", 0.01, 0.42, 0.66, "%d cm", X, 56 + s * 3, 100.0 * float(G.opts.eye))
+	para("Changes show straight away and save by themselves.", 0, 56 + s * 4 + 6, 1000, 24)
+	put(button("Measure me again", func(): cal = 0; draw(), 26, 290, 68), 0, 645)
+	put(button("Done", func(): G.game.calibrated(), 28, 240, 68), 306, 645)
+func step(tx: String, k: String, by: float, lo: float, hi: float, f: String, x: float, y: float, mul := 1.0) -> void:
+	flat(main, x, y, 506, 76, box(CARD, 14, 2, EDGE))
+	text(main, tx, x + 18, y + 22, 23)
+	for s in [-1, 1]:
+		var b := button("–" if s < 0 else "+", func(): G.opts[k] = clampf(snappedf(float(G.opts[k]) + by * s, by * 0.5), lo, hi); G.opts.fitted = true; G.write(); draw(), 28, 52, 56)
+		skin(b, Color(0.095, 0.135, 0.210), Color(0.100, 0.220, 0.420), 12)
+		put(b, x + (268 if s < 0 else 444), y + 10, 52, 56)
+	text(main, f % int(round(float(G.opts[k]) * mul)), x + 322, y + 22, 24, GOLD, true, 120, HORIZONTAL_ALIGNMENT_CENTER)
+func dot_at() -> Vector3:
+	var u := (dot.global_position + dot.size * 0.5) / Vector2(size_px) if is_instance_valid(dot) else Vector2(0.5, 0.7)
+	return to_global(Vector3((u.x - 0.5) * size_m.x, (0.5 - u.y) * size_m.y, 0))
