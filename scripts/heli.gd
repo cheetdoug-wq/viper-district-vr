@@ -184,9 +184,9 @@ func _physics_process(dt: float) -> void:
 					var q := pos + Vector3.UP * 4.4 + linear_velocity * 0.35
 					for a in 8:
 						var o := Vector3(cos(a * TAU / 8), 0, sin(a * TAU / 8))
-						var h: Dictionary = G.world.ray(q, q + o * 11.0, 1, [get_rid()])
+						var h: Dictionary = G.world.ray(q, q + o * 12.0, 1, [get_rid()])
 						if h:
-							room -= o * maxf(0.0, 10.2 - q.distance_to(h.position))
+							room -= o * maxf(0.0, 11.2 - q.distance_to(h.position))
 				shove = shove.lerp((room * 1.6).limit_length(6.0), 1.0 - exp(-4.0 * dt))
 				goal = Vector3(p.x, 13.0 if state == "follow" else 27.0, p.z) + shove
 				wy = want_yaw()

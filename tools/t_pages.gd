@@ -4,9 +4,12 @@ func _ready() -> void:
 	game.open_menu()
 	var m: Menu = game.menu
 	m.root.get_parent()
-	for k in [["missions", "", 9], ["missions", "", 10], ["settings", "Gameplay", 0], ["settings", "Updates", 0], ["settings", "Credits", 0], ["armoury", "", 0]]:
+	for k in [["missions", "", 99], ["missions", "", 18], ["settings", "Gameplay", 0], ["settings", "Updates", 0], ["settings", "Credits", 0], ["armoury", "", 0], ["settings", "Graphics", 0], ["armoury", "", 1], ["armoury", "", 2], ["sandbox", "", 0], ["sandbox", "People", 0], ["sandbox", "Maps", 0]]:
 		m.sec = k[1] if k[1] != "" else "Comfort"
+		if k[0] == "sandbox" and k[1] != "":
+			m.cat = k[1]
 		m.sel = k[2]
+		m.apage = k[2]
 		m.go(k[0])
 		await wait(40)
 		RenderingServer.render_loop_enabled = true

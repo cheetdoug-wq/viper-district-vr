@@ -1,13 +1,23 @@
 {
- "version": "3.1",
- "build": 5,
+ "version": "4.0",
+ "build": 6,
  "base": 4,
- "notes": "Smaller guns, better grips and guns that sit in their holsters.",
+ "notes": "Four new maps, nine new missions, nine new guns, thirteen new enemies, real sunlight, better hits and a smoother game.",
  "parts": [
   {
-   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b5/patch.pck",
-   "sha256": "4183e6cc80012651b4b449ad0460680f04eeb1393bf67fcc56925deb53075f0e",
-   "size": 12919144
+   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b6/patch0.pck",
+   "sha256": "57a65fffdb96e593aa9a3b917548f13ae5145a59e1ffe320a5769b1e6e400514",
+   "size": 92632468
+  },
+  {
+   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b6/patch1.pck",
+   "sha256": "a90cd243276e75aed7bb5149c393ebed395dd0bd74856403c73d4dfa49d4805b",
+   "size": 70728832
+  },
+  {
+   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b6/patch2.pck",
+   "sha256": "679ee2c00ab51bf822e21d89fb118ab11518cbb3ecf4c123ab4d891a2876428d",
+   "size": 34297112
   }
  ],
  "apk": "https://gofile.io/d/Y5hxJ6ng"

@@ -72,6 +72,15 @@ var talk_t := 0.0
 var busy_t := 0.0
 var ride: Car = null  # standing in the back of this truck
 var ride_at := Vector3.ZERO
+var guard_vis: MeshInstance3D  # the riot shield
+var guard_hp := 0.0
+var beam: MeshInstance3D  # a sniper's laser
+var beam_t := 0.0
+var nades := 0
+var nade_t := 6.0
+const SHIELD_W := 0.30
+const SHIELD_LO := 0.42
+const SHIELD_HI := 1.60
 
 func setup(k: String, at: Vector3, y: float) -> NPC:
 	kind = k
@@ -101,13 +110,17 @@ func setup(k: String, at: Vector3, y: float) -> NPC:
 	position = at
 	yaw = y
 	home = at
-	voice = ["callum", "harry"].pick_random()
-	pitch = randf_range(0.92, 1.1) * (0.84 if boss or k == "bruiser" else 1.0)
+	voice = "nova" if team == "crim" and lady() else "grav" if team == "crim" and (boss or k in ["heavy", "gunner", "elite", "sniper", "shield"] or randf() < 0.2) else ["callum", "harry"].pick_random()
+	pitch = randf_range(0.92, 1.1) * (1.0 if voice in ["nova", "grav"] else 0.84 if boss or k in ["bruiser", "gunner"] else 1.0)
 	att = BoneAttachment3D.new()
 	att.bone_name = "Socket_RightHand"
 	body.skel.add_child(att)
 	if K.gun != "":
 		arm(K.gun)
+	if K.get("shield", false):
+		lift_shield()
+	nades = 2 if K.has("nade") else 0
+	nade_t = randf_range(5.0, 11.0)
 	state = "cower" if team == "civ" else "guard"
 	think = randf() * 0.4
 	body.global_transform = Transform3D(Basis(Vector3.UP, yaw).scaled(body.scale), at)
@@ -118,6 +131,8 @@ func setup(k: String, at: Vector3, y: float) -> NPC:
 static var used: Array = []
 static func dress(k: String) -> Dictionary:
 	var c: Array = Data.CAST.get(k, Data.CAST.thug)
+	if k == "civ" and G.world:
+		c = Data.LOCALS.get(G.world.name_, c)
 	var free := c.filter(func(w): return not w in used)
 	var who: String = (free if free.size() else c).pick_random()
 	used.append(who)
@@ -125,11 +140,11 @@ static func dress(k: String) -> Dictionary:
 		used.pop_front()
 	var lk := {"who": who}
 	if randf() < Data.VEIL.get(k, 0.0):
-		lk.veil = 1 if k == "heavy" else [1, 1, 2, 2, 3, 4].pick_random()
-		if who in ["Male_Adult_17", "Male_Adult_18", "Male_Adult_04", "Delivery_Male_01"] and k != "heavy":
+		lk.veil = 1 if k in ["heavy", "elite", "gunner"] else [1, 1, 2, 2, 3, 4].pick_random()
+		if who in ["Male_Adult_17", "Male_Adult_18", "Male_Adult_04", "Delivery_Male_01", "Construction_Male_01", "Construction_Male_04"] and k != "heavy":
 			lk.veil = 2  # they already wear something on their head
 		lk.veil_c = Data.VEIL_C.pick_random() if k != "heavy" else Data.VEIL_C[0]
-	if k != "civ" and not k in ["drax", "rook", "kane", "swat", "cop"]:
+	if k != "civ" and not k in Data.BOSSES and not k in ["swat", "cop", "suit", "elite", "gunner"]:
 		lk.tint = [Vector3.ONE, Vector3.ONE, Vector3(0.6, 0.6, 0.65), Vector3(0.85, 0.7, 0.6), Vector3(0.65, 0.75, 0.65)].pick_random()
 		lk.legs = [Vector3.ONE, Vector3(0.6, 0.6, 0.62), Vector3(0.8, 0.75, 0.65)].pick_random()
 	return lk
@@ -151,6 +166,53 @@ func arm(g: String) -> void:
 				mi.position = Gun.vv(G.models.guns.meta[g].hinge)
 			elif p == "mag" and G.models.guns.meta.get(g, {}).has("mag"):
 				mi.position = Gun.vv(G.models.guns.meta[g].mag)
+# ---- the riot shield: a plate in front of them that stops anything it covers
+func lift_shield() -> void:
+	guard_hp = 420.0
+	guard_vis = Mats.inst(G.models.pickups["RiotShield"].mesh)
+	body.add_child(guard_vis)
+	guard_vis.top_level = true
+	hold_shield()
+func shielded() -> bool:
+	return guard_vis != null and alive and not body.ragged and state in ["fight", "alert", "guard", "flee"] and stun_t <= 0.0 and body.fade <= 0.0
+func shield_xf() -> Transform3D:
+	var f := fwd()
+	return Transform3D(Basis(Vector3.UP, yaw), global_position + f * 0.44 + Vector3(f.z, 0, -f.x) * 0.05 + Vector3.UP * (SHIELD_LO + SHIELD_HI) * 0.5)
+func hold_shield() -> void:
+	guard_vis.global_transform = shield_xf() * Transform3D(Basis(Vector3.UP, 0.0), Vector3.ZERO)
+# does a shot along this line meet the plate before it meets them? returns the spot or INF
+func shield_hit(o: Vector3, d: Vector3) -> Vector3:
+	if not shielded() or d.dot(fwd()) > -0.12:
+		return Vector3.INF
+	var x := shield_xf().affine_inverse()
+	var a := x * o
+	var b := x.basis * d
+	if a.z < 0.0 or b.z > -0.01:
+		return Vector3.INF
+	var q := a + b * (-a.z / b.z)
+	if absf(q.x) > SHIELD_W or absf(q.y) > (SHIELD_HI - SHIELD_LO) * 0.5:
+		return Vector3.INF
+	return x.affine_inverse() * q
+func shield_dent(p: Vector3, dmg: float) -> void:
+	guard_hp -= dmg
+	G.play("clang", p, 0.8, randf_range(0.9, 1.2), 6.0, 0.03)
+	G.fx.emit("spark", p, fwd())
+	flinch = maxf(flinch, 0.35)
+	if guard_hp <= 0.0:
+		drop_shield()
+		stun(1.3)
+	G.game.hint("shield", "The shield stops bullets. Shoot the feet, get around the side, or shove it with something heavy.")
+func drop_shield() -> void:
+	if guard_vis == null:
+		return
+	var xf := guard_vis.global_transform
+	guard_vis.queue_free()
+	guard_vis = null
+	var it := Item.make("pickup", "RiotShield")
+	G.world.add_child(it)
+	it.global_transform = xf
+	it.linear_velocity = vel + fwd() * 0.8 + Vector3.UP * 0.6
+	it.life = 120.0
 func eye() -> Vector3:
 	return body.at("Head") + Vector3.UP * 0.08
 func center() -> Vector3:
@@ -218,6 +280,8 @@ func _physics_process(dt: float) -> void:
 		return
 	if not alive:
 		return
+	if beam_t > 0.0 and not (state == "fight" and stun_t <= 0.0):
+		beam_off()
 	cool -= dt
 	visible_d = global_position.distance_to(G.player.global_position)
 	if body.fade > 0.0:
@@ -259,7 +323,7 @@ func _physics_process(dt: float) -> void:
 		ride = null
 	# far away people animate less often
 	anim_acc += dt
-	var step := 0.0 if visible_d < 12.0 else 0.028 if visible_d < 25.0 else 0.06
+	var step := 0.1 if not body.visible else 0.0 if visible_d < 12.0 else 0.028 if visible_d < 25.0 else 0.06
 	if anim_acc >= step:
 		animate(anim_acc)
 		anim_acc = 0.0
@@ -277,6 +341,11 @@ func animate(dt: float) -> void:
 	elif v > 0.25:
 		k = v / (2.0 * clampf(0.36 + 0.2 * v, 0.3, 1.32))
 	body.advance(dt, k)
+	if guard_vis:
+		if state in ["surrender", "cuffed"]:
+			drop_shield()
+		else:
+			hold_shield()
 	flinch = maxf(0.0, flinch - dt * 3.0)
 	if state in ["fight", "alert"] and gun != "" and body.fade <= 0:
 		body.aim(aim_y, aim_p)
@@ -392,7 +461,7 @@ func can_see() -> bool:
 	var h := P.eye()
 	var d := h - e
 	var l := d.length()
-	if l > 42.0:
+	if l > float(K.get("far", 46.0)) * (1.0 if state != "guard" else 0.8):
 		return false
 	var f := fwd()
 	if state == "guard" and l > 2.5 and Vector3(d.x, 0, d.z).normalized().dot(f) < (0.35 if not P.torch else 0.1):
@@ -477,6 +546,11 @@ func squad_tick(dt: float) -> void:
 		var fl := Vector2(d.x, d.z).length()
 		aim_p = lerpf(aim_p, clampf(atan2(-d.y, fl), -0.9, 0.9), 1.0 - exp(-10.0 * dt))
 		face(foe.center(), dt, 9.0)
+		if not Data.GUNS.has(gun):  # lost it: out comes the backup
+			arm("Handgun")
+			cool = 0.9
+			reload_t = -1.0
+			G.play("holster", eye(), 0.6)
 		var GD: Dictionary = Data.GUNS[gun]
 		if reload_t >= 0.0:
 			reload_t += dt
@@ -698,6 +772,20 @@ func fight(dt: float) -> void:
 			return
 		if pi_ >= path.size():
 			go(last, 2.4)
+	elif K.get("scope", false):  # a sniper stays put and only shifts when you get close
+		if fl < 9.0 and strafe_t < 0.0:
+			strafe_t = 3.0
+			go(G.world.far_spot(global_position, P.feet()), K.speed)
+	elif guard_vis:  # walks you down behind the plate
+		if fl > 3.2 and (pi_ >= path.size() or strafe_t < 0.0):
+			strafe_t = 1.2
+			go(last, 1.5)
+		elif fl <= 3.2:
+			path = []
+			if fl < 1.5 and cool <= 0.0 and foe == null and absf(d.y) < 1.4:
+				cool = 1.6
+				P.damage(12.0, eye())
+				G.play("clang", eye(), 1.0, 0.7)
 	elif K.get("close", false) and fl > 6.0:
 		if pi_ >= path.size() or strafe_t < 0:
 			strafe_t = 1.0
@@ -708,15 +796,97 @@ func fight(dt: float) -> void:
 		var s := Vector3(d.z, 0, -d.x).normalized() * (1.0 if randf() < 0.5 else -1.0)
 		var b := -Vector3(d.x, 0, d.z).normalized()
 		strafe = Vector3.ZERO if randf() < 0.35 else (s + b * (0.9 if fl < 4.0 else -0.5 if fl > 14.0 else 0.0)).normalized() * K.speed * 0.5
-	if sees and reload_t < 0.0 and cool <= 0.0 and see > 0.55 and absf(wrapf(atan2(d.x, d.z) - yaw, -PI, PI)) < 0.25:
+	if nades > 0 and foe == null and toss(dt, fl):
+		return
+	if K.get("scope", false):
+		snipe(dt, d)
+	elif sees and reload_t < 0.0 and cool <= 0.0 and see > 0.55 and absf(wrapf(atan2(d.x, d.z) - yaw, -PI, PI)) < 0.25:
 		if burst <= 0:
-			burst = randi_range(2, 5) if GD.auto else (1 if GD.rate > 0.2 else randi_range(1, 3))
+			burst = randi_range(K.burst[0], K.burst[1]) if K.has("burst") else randi_range(2, 5) if GD.auto else (1 if GD.rate > 0.2 else randi_range(1, 3))
 		shoot(P)
 		burst -= 1
 		clip_n -= 1
 		cool = maxf(GD.rate * 1.15, 0.16 if not GD.auto else 0.0) if burst > 0 else randf_range(0.45, 1.3) * [1.5, 1.0, 0.7][clampi(int(G.opts.diff), 0, 2)]
 	if randf() < dt * 0.07:
 		say("taunt" if randf() < 0.5 else "fire")
+# the red line tells you where the next shot goes: break it before it goes off
+func snipe(dt: float, d: Vector3) -> void:
+	var on: bool = sees and reload_t < 0.0 and see > 0.55 and absf(wrapf(atan2(d.x, d.z) - yaw, -PI, PI)) < 0.35 and cool <= 0.0
+	if not on:
+		beam_t = maxf(0.0, beam_t - dt * 2.0)
+		if beam_t <= 0.0:
+			beam_off()
+		elif beam:
+			beam.visible = false
+		return
+	beam_t += dt
+	var need: float = [2.4, 1.7, 1.2][clampi(int(G.opts.diff), 0, 2)]
+	var o := muzzle()
+	var tp := foe_chest()
+	if beam == null:
+		beam = MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.012, 0.012, 1.0)
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.disable_fog = true
+		m.albedo_color = Color(1.0, 0.05, 0.03, 0.55)
+		bm.material = m
+		beam.mesh = bm
+		beam.top_level = true
+		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(beam)
+		G.play("beep", eye(), 1.0, 1.7, 20.0)
+		G.game.hint("laser", "Red laser: a sniper has you. Get behind something before it goes off.")
+	var wob := Vector3(sin(t * 2.1), sin(t * 2.9 + 1.0), sin(t * 1.7 + 2.0)) * 0.30 * maxf(0.0, 1.0 - beam_t / need)
+	var e := (tp + wob - o).normalized()
+	var h: Dictionary = G.world.ray(o, o + e * 120.0, 1 | 32 | 128)
+	var l: float = o.distance_to(h.position) if h else 120.0
+	beam.visible = beam_t < need * 0.75 or fmod(beam_t, 0.12) < 0.07
+	beam.global_transform = Transform3D(Basis.looking_at(e, Vector3.UP if absf(e.y) < 0.98 else Vector3.RIGHT).scaled_local(Vector3(1, 1, l)), o + e * l * 0.5)
+	if beam_t >= need:
+		beam_off()
+		shoot(G.player)
+		clip_n -= 1
+		cool = randf_range(1.8, 3.2)
+func beam_off() -> void:
+	beam_t = 0.0
+	if beam:
+		beam.queue_free()
+		beam = null
+# a firebomb or a grenade over the cover you are sitting behind
+func toss(dt: float, fl: float) -> bool:
+	nade_t -= dt
+	if nade_t > 0.0 or reload_t >= 0.0 or fl < 6.0 or fl > 19.0 or see < 0.3 or absf(last.y - global_position.y) > 3.0:
+		return false
+	nade_t = 0.8  # nothing clear to throw through: look again soon
+	var o := eye() + fwd() * 0.35 + Vector3.UP * 0.25
+	var tp: Vector3 = last + Vector3(randf_range(-0.9, 0.9), 0.1, randf_range(-0.9, 0.9))
+	var tm := clampf(fl / 10.0, 0.75, 1.6)
+	var g := float(ProjectSettings.get_setting("physics/3d/default_gravity"))
+	var v := (tp - o) / tm + Vector3.UP * g * tm * 0.5
+	var top := o + v * tm * 0.45 - Vector3.UP * g * 0.5 * pow(tm * 0.45, 2)
+	if not G.world.clear(o, top) or not G.world.clear(top, tp + Vector3.UP * 0.5):
+		return false
+	nade_t = randf_range(9.0, 16.0) * [1.5, 1.0, 0.75][clampi(int(G.opts.diff), 0, 2)]
+	nades -= 1
+	var it := Item.make("nade", K.nade)
+	G.world.add_child(it)
+	it.global_position = o
+	it.linear_velocity = v
+	it.angular_velocity = Vector3(randf_range(-8, 8), randf_range(-8, 8), 4.0)
+	it.ignite()
+	if K.nade != "Molotov":
+		it.arm_t = 3.2 - tm - 1.5
+	G.play("whoosh", o, 0.9, 0.8)
+	say("taunt", true)
+	G.game.toast("Molotov!" if K.nade == "Molotov" else "Grenade!")
+	cool = 0.9
+	flinch = 1.0
+	fl_q = Quaternion(Vector3.RIGHT, 0.45)
+	return true
 func muzzle() -> Vector3:
 	return gun_vis.global_transform * (Data.GUNS[gun].muzzle as Vector3) if gun_vis and Data.GUNS.has(gun) else eye()
 func shoot(P: Player) -> void:
@@ -791,6 +961,8 @@ func give_up() -> void:
 	if ride or not alive or state in ["surrender", "cuffed"] or team != "crim" or dummy:
 		return
 	drop_gun()
+	drop_shield()
+	beam_off()
 	state = "surrender"
 	if G.opts.fake and G.game.mode == "play" and not K.get("boss", false) and kind != "driver" and hp > max_hp * 0.3 and randf() < [0.0, 0.14, 0.24][clampi(int(G.opts.diff), 0, 2)]:
 		fake_t = randf_range(2.2, 5.0)
@@ -943,6 +1115,14 @@ func hit(h: Dictionary) -> void:
 	var mel: bool = h.get("melee", false)
 	var blade: bool = h.get("blade", false)
 	var d: Vector3 = h.d
+	if guard_vis and mel and not h.get("car", false):
+		if h.get("heavy", false):  # a hard shove rips it out of their hands
+			G.play("clang", h.p, 1.0, 0.7)
+			drop_shield()
+			stun(1.2)
+		elif shielded() and d.dot(fwd()) < -0.3:
+			shield_dent(h.p, dmg * 0.3)
+			return
 	if not mel or blade:
 		body.bleed(h.p, h.bone, 0.10 if not mel else 0.12)
 		G.fx.blood(h.p, d, clampf(dmg / 38.0, 0.45, 1.6), not mel)
@@ -1053,11 +1233,11 @@ func maybe_cut(h: Dictionary) -> void:
 	if seg in [1, 2]:
 		if (sg and near and h.get("pellets", 1) > 2) or f > 150:
 			cut(1, h.d, h.p, true)
-		elif f > 80 or (h.get("gun", "") in ["Rifle", "Ak"] and randf() < 0.55) or (not h.get("melee", false) and randf() < 0.18):
+		elif f > 80 or (Data.GUNS.get(h.get("gun", ""), {}).get("pen", false) and randf() < 0.55) or (not h.get("melee", false) and randf() < 0.18):
 			cut(2, h.d, h.p, true)
 		elif blade and randf() < 0.3:
 			cut(1, h.d, h.p)
-	elif seg > 2 and ((sg and near and h.get("pellets", 1) > 1) or f > 84 or (h.get("gun", "") in ["Rifle", "Ak"] and randf() < 0.14) or (blade and randf() < 0.4)):
+	elif seg > 2 and ((sg and near and h.get("pellets", 1) > 1) or f > 84 or (Data.GUNS.get(h.get("gun", ""), {}).get("pen", false) and randf() < 0.14) or (blade and randf() < 0.4)):
 		cut(seg, h.d, h.p)
 func cut(seg: int, d: Vector3, p: Vector3, burst_ := false) -> void:
 	if not body.has(seg):
@@ -1114,6 +1294,8 @@ func knock(v: Vector3, p: Vector3, secs: float) -> void:
 		held_by.npc = null
 		held_by = null
 	col.disabled = true
+	drop_shield()
+	beam_off()
 	if ride:
 		v += ride.linear_velocity * 0.8 if is_instance_valid(ride) else Vector3.ZERO
 		ride = null
@@ -1181,6 +1363,8 @@ func die(h: Dictionary) -> void:
 	var g := gun
 	if g != "":
 		drop_gun()
+	drop_shield()
+	beam_off()
 	col.disabled = true
 	var shot: bool = not h.get("melee", false)
 	var f: float = h.get("force", clampf(h.dmg * float(h.get("pellets", 1)) * 0.55, 6.0, 95.0) if shot else clampf(h.dmg * 0.8, 5, 60))

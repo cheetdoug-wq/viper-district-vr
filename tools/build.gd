@@ -69,6 +69,9 @@ func _init() -> void:
 		for k in ["cars", "dyn", "picks", "ramps", "spawn", "lights", "nav"]:
 			o[k] = j[k]
 		o.vol = {"o": v3(j.vol.o), "cell": j.vol.cell, "dim": v3(j.vol.dim), "scale": j.vol.scale}
+		if j.vol.has("sun"):
+			o.vol["sun_d"] = v3(j.vol.sun.d)
+			o.vol["sun_c"] = v3(j.vol.sun.c)
 		for k in ["va", "vb"]:
 			o.vol[k] = FileAccess.get_file_as_bytes(RAW + "map_" + what + "." + k)
 		var bx := PackedFloat32Array()

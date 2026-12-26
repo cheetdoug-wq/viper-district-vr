@@ -159,22 +159,38 @@ func para(tx: String, x: float, y: float, w: float, sz := 24, c := DIM, on: Cont
 	return l
 
 # ---- missions: a wall of places on the left, the job on the right
+var mpage := 0
+var apage := 0
+# page buttons under a grid
+func pager(n: int, at: int, f: Callable, x: float, y: float, w: float) -> void:
+	if n < 2:
+		return
+	var bw := (w - (n - 1) * 10.0) / n
+	for i in n:
+		var b := button("Page %d" % (i + 1), func(): f.call(i), 21, bw, 40)
+		skin(b, Color(0.105, 0.300, 0.680) if i == at else DEEP, Color(0.100, 0.200, 0.380), 11, BLUE if i == at else EDGE)
+		put(b, x + i * (bw + 10), y, bw, 40)
 func p_missions() -> void:
-	var M: Array = Data.MISSIONS + [Data.RAID]
+	var M: Array = [Data.RAID] + Data.MISSIONS
+	var pages := (M.size() + 11) / 12
+	mpage = clampi(mpage, 0, pages - 1)
 	var cw := 196.0
-	var ch := 206.0
-	for i in M.size():
-		var m: Dictionary = M[i]
-		var b := card((i % 4) * (cw + 11), (i / 4) * (ch + 10), cw, ch, func(): sel = i; draw(), i == sel)
-		image(pic("m_" + (m.map if not m.has("raid") else "Raid")), 6, 6, cw - 12, 122, b, true)
+	var ch := 192.0
+	for k in range(mpage * 12, mini(M.size(), mpage * 12 + 12)):
+		var m: Dictionary = M[k]
+		var i := k - 1 if k > 0 else Data.RAID_ID
+		var c := k - mpage * 12
+		var b := card((c % 4) * (cw + 11), (c / 4) * (ch + 8), cw, ch, func(): sel = i; draw(), i == sel)
+		image(pic("m_" + (m.map if not m.has("raid") else "Raid")), 6, 6, cw - 12, 112, b, true)
 		var done: bool = G.save.done.has(str(i)) and not m.has("raid")
 		var tag := "New" if m.has("raid") else "Done" if done else "$%d" % m.pay
 		var tw := 30.0 + tag.length() * 13.0
 		flat(b, cw - tw - 14, 14, tw, 34, box(Color(0.05, 0.34, 0.18, 0.95) if done else Color(0.02, 0.03, 0.05, 0.86), 10, 0))
 		text(b, tag, cw - tw - 14, 17, 21, Color(0.70, 1.0, 0.80) if done else GOLD, true, tw, HORIZONTAL_ALIGNMENT_CENTER)
-		text(b, m.title, 13, 134, 21, TXT, true, cw - 20).clip_text = true
-		text(b, "Anywhere in the city" if m.has("raid") else Data.MAPS[m.map].title if m.map != "Hub" else "Outside the yard", 13, 164, 16, DIM, false, cw - 20).clip_text = true
-	var m: Dictionary = M[sel]
+		text(b, m.title, 13, 122, 21, TXT, true, cw - 20).clip_text = true
+		text(b, "Anywhere in the city" if m.has("raid") else Data.MAPS[m.map].title if m.map != "Hub" else "Outside the yard", 13, 152, 16, DIM, false, cw - 20).clip_text = true
+	pager(pages, mpage, func(p): mpage = p; draw(), 0, 604, 817)
+	var m: Dictionary = Data.RAID if sel == Data.RAID_ID else Data.MISSIONS[sel]
 	var X := 832.0
 	flat(main, X, 0, 468, 638, box(CARD, 18, 2, EDGE))
 	image(pic("m_" + (m.map if not m.has("raid") else "Raid")), X + 8, 8, 452, 206, null, true)
@@ -261,7 +277,7 @@ func p_sandbox() -> void:
 		if p:
 			var place: bool = cat == "Maps"
 			image(p, 6 if place else 14, 6 if place else 10, cw - (20 if place else 36), ch - th - (24 if place else 28), b, place)
-		var l := text(b, L[i][0], 6, ch - th - 16, 23 if cols < 6 else 20 if cols < 8 else 17, TXT, true, cw - 20, HORIZONTAL_ALIGNMENT_CENTER)
+		var l := text(b, L[i][0], 6, ch - th - 16, 23 if cols < 6 else 20 if cols < 8 else 17 if L[i][0].length() < 17 else 14, TXT, true, cw - 20, HORIZONTAL_ALIGNMENT_CENTER)
 		l.clip_text = true
 	put(button("Clear the area", func(): G.game.clear_area(), 23, 210, 58), 0, 650, 210, 58)
 	toggle("Can't be hurt", 222, 650, func(): return G.player.god, func(v): G.player.god = v, 266, 58)
@@ -299,7 +315,7 @@ func pick(tx: String, k: String, vals: Array, names: Array, x: float, y: float, 
 	if i > 0:
 		flat(main, x + 332, y + 52, 100.0 * i / (vals.size() - 1), 6, box(BLUE, 3, 0))
 func p_settings() -> void:
-	var secs := ["Comfort", "Hands", "Gameplay", "Sound", "Updates", "Credits"]
+	var secs := ["Comfort", "Hands", "Gameplay", "Graphics", "Sound", "Updates", "Credits"]
 	for i in secs.size():
 		var b := button(secs[i], func(): sec = secs[i]; draw(), 26, 232, 70)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -334,6 +350,11 @@ func p_settings() -> void:
 			opt("Laser sight", "laser", X, s)
 			pick("Officers with you", "squad", [0, 1, 2, 3], ["Alone", "One", "Two", "Three"], L, s * 2)
 			opt("Suspects may fake giving up", "fake", X, s * 2)
+		"Graphics":
+			var R := func(): G.game.graphics()
+			pick("Sharpness (next start)", "sharp", [0.8, 0.9, 1.0, 1.15, 1.3], ["Fastest", "Fast", "Normal", "Sharp", "Sharpest"], L, 0, R)
+			pick("Edge savings", "edge", [0, 1, 2, 3], ["Off", "A little", "Normal", "A lot"], X, 0, R)
+			para("If the game ever stutters, go for Fast and A lot. If it runs smoothly and you want a cleaner picture, go for Sharp. Sharpness changes the next time you open the game.", L, s + 8, 1000, 22)
 		"Sound":
 			pick("Overall volume", "master", ten, pc.call(ten), L, 0, A)
 			pick("Music", "music", ten, pc.call(ten), X, 0, A)
@@ -350,10 +371,10 @@ func p_settings() -> void:
 			var C: Array = JSON.parse_string(FileAccess.get_file_as_string("res://credits.json"))
 			text(main, "Made with work by", L, 0, 32, TXT, true)
 			for i in C.size():
-				var x := L + (i / 13) * 520.0
+				var x := L + (i / 13) * 346.0
 				var y := 54.0 + (i % 13) * 44.0
-				text(main, C[i].what, x, y, 17, TXT, true, 505).clip_text = true
-				text(main, "%s%s" % [C[i].by, "   " + C[i].licence if C[i].licence != "" else ""], x, y + 20, 15, DIM, false, 505).clip_text = true
+				text(main, C[i].what if C[i].what.length() < 41 else C[i].what.left(39) + "…", x, y, 15, TXT, true, 334).clip_text = true
+				text(main, "%s%s" % [C[i].by, "   " + C[i].licence if C[i].licence != "" else ""], x, y + 20, 14, DIM, false, 334).clip_text = true
 
 # ---- armoury
 func bar(on: Control, tx: String, k: float, x: float, y: float, w: float) -> void:
@@ -366,35 +387,44 @@ func p_armoury() -> void:
 		return p_officer()
 	if bench != "":
 		return p_bench()
-	var i := 0
-	for src in [Data.GUNS, Data.MELEE]:
-		for g in src:
-			var d: Dictionary = src[g]
-			var own: bool = G.game.owns(g)
-			var x := (i % 6) * 217.0
-			var y := (i / 6) * 320.0
-			flat(main, x, y, 210, 310, box(CARD, 16, 2, EDGE))
-			image(grad(Color(0.10, 0.15, 0.25, 0.85), Color(0.065, 0.090, 0.140, 0.0), true), x + 6, y + 6, 198, 120, null, true)
-			image(pic("i_" + g), x + 12, y + 10, 186, 108)
-			var nm := text(main, d.label, x + 14, y + 122, 21, TXT, true, 186)
-			nm.clip_text = true
-			if src == Data.GUNS:
-				bar(main, "Damage", d.dmg * d.get("pellets", 1) / 165.0, x + 14, y + 166, 184)
-				bar(main, "Speed", 0.085 / d.rate, x + 14, y + 188, 184)
-				bar(main, "Holds", d.mag / 32.0, x + 14, y + 210, 184)
-			else:
-				para(d.info, x + 14, y + 154, 184, 17)
-			if own and src == Data.GUNS:
-				cta("Customize", func(): bench = g; draw(), x + 12, y + 240, 186, 58, 23)
-			elif own:
-				text(main, "Yours", x, y + 255, 23, GREEN, true, 210, HORIZONTAL_ALIGNMENT_CENTER)
-			elif int(G.save.cash) >= d.price:
-				cta("$%d" % d.price, func(): G.game.buy(g, d.price, d.label), x + 12, y + 240, 186, 58, 25)
-			else:
-				var b := button("$%d" % d.price, func(): pass, 25, 186, 58)
-				b.disabled = true
-				put(b, x + 12, y + 240, 186, 58)
-			i += 1
+	var tabs := [["Pistols", []], ["Automatics", []], ["Long guns", []], ["Shotguns", []], ["Hand to hand", Data.MELEE.keys()]]
+	for g in Data.GUNS:
+		var q: Dictionary = Data.GUNS[g]
+		tabs[3 if Data.shells(g) else 0 if q.holster == "hip" else 2 if not q.auto or q.get("pen", false) and q.mag < 30 else 1][1].append(g)
+	apage = clampi(apage, 0, tabs.size() - 1)
+	for t in tabs.size():
+		var b := button(tabs[t][0], func(): apage = t; draw(), 23, 250, 52)
+		skin(b, Color(0.105, 0.300, 0.680) if t == apage else DEEP, Color(0.100, 0.200, 0.380), 12, BLUE if t == apage else EDGE)
+		put(b, t * 260.0, 0, 250, 52)
+	var L: Array = tabs[apage][1]
+	var cw := 316.0
+	for i in L.size():
+		var g: String = L[i]
+		var gun: bool = Data.GUNS.has(g)
+		var d: Dictionary = Data.GUNS[g] if gun else Data.MELEE[g]
+		var own: bool = G.game.owns(g)
+		var x := (i % 4) * (cw + 12)
+		var y := 66.0 + (i / 4) * 290.0
+		flat(main, x, y, cw, 280, box(CARD, 16, 2, EDGE))
+		image(grad(Color(0.10, 0.15, 0.25, 0.85), Color(0.065, 0.090, 0.140, 0.0), true), x + 6, y + 6, cw - 12, 110, null, true)
+		image(pic("i_" + g), x + 12, y + 6, cw - 24, 112)
+		text(main, d.label, x + 16, y + 112, 22, TXT, true, cw - 32).clip_text = true
+		if gun:
+			bar(main, "Damage", d.dmg * d.get("pellets", 1) / 165.0, x + 16, y + 158, cw - 32)
+			bar(main, "Speed", 0.085 / d.rate, x + 16, y + 176, cw - 32)
+			bar(main, "Holds", sqrt(d.mag / 100.0), x + 16, y + 194, cw - 32)
+		else:
+			para(d.info, x + 16, y + 148, cw - 32, 18)
+		if own and gun:
+			cta("Customize", func(): bench = g; draw(), x + 12, y + 218, cw - 24, 52, 23)
+		elif own:
+			text(main, "Yours", x, y + 230, 23, GREEN, true, cw, HORIZONTAL_ALIGNMENT_CENTER)
+		elif int(G.save.cash) >= d.price:
+			cta("Buy  $%d" % d.price, func(): G.game.buy(g, d.price, d.label), x + 12, y + 218, cw - 24, 52, 25)
+		else:
+			var b := button("$%d" % d.price, func(): pass, 25, cw - 24, 52)
+			b.disabled = true
+			put(b, x + 12, y + 218, cw - 24, 52)
 	var lv := int(G.save.armor)
 	text(main, "Vest", 0, 662, 26, TXT, true)
 	for k in 3:

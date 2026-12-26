@@ -128,10 +128,10 @@ func _ready() -> void:
 		await wait(20)
 		await shot("ta5")
 	# a random raid
-	game.start(10)
+	game.start(Data.RAID_ID)
 	while game.mode != "play":
 		await get_tree().process_frame
-	print("raid: ", game.M.map, " ", game.M.title, " ", game.M.enemies, " ", game.M.goals.map(func(g): return g.t), " dark ", game.M.dark)
+	print("raid: ", game.M.map, " ", game.M.title, " ", game.M.enemies, " ", game.M.goals.map(func(g): return g.t), " dark ", game.M.get("dark", false))
 	if pic:
 		P.cam.rotation = Vector3.ZERO
 		RenderingServer.global_shader_parameter_set("g_power", float(Data.MAPS[game.M.map].power) * 0.22)

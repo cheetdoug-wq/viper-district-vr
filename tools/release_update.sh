@@ -14,9 +14,18 @@ $GODOT --headless --path . --export-patch Quest "$PWD/update/b$B/patch.pck" --pa
 python3 - "$B" "$V" "$NOTES" "$BASE" <<'P'
 import sys,json,hashlib,os
 b,v,notes,base=sys.argv[1:5]
-f=f'update/b{b}/patch.pck';n=os.path.getsize(f)
-if n>95*2**20: sys.exit(f'patch is {n>>20} MB, more than one GitHub file may hold. Build a new APK instead.')
+f=f'update/b{b}/patch.pck';n=os.path.getsize(f);M=90*2**20
+parts=[]
 root='https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update'
-json.dump({'version':v,'build':int(b),'base':int(base),'notes':notes,'parts':[{'url':f'{root}/b{b}/patch.pck','sha256':hashlib.sha256(open(f,'rb').read()).hexdigest(),'size':n}],'apk':json.load(open('update/version.json')).get('apk','')},open('update/version.json','w'),indent=1)
+if n<=M: names=['patch.pck']
+else:  # GitHub takes files up to 100 MB
+    import subprocess
+    names=[os.path.basename(x) for x in subprocess.check_output([sys.executable,'tools/split_pck.py',f,f'update/b{b}',str(M)],text=True).split()]
+    os.remove(f)
+for x in names:
+    d=open(f'update/b{b}/{x}','rb').read()
+    if len(d)>95*2**20: sys.exit(f'{x} is too big for GitHub')
+    parts.append({'url':f'{root}/b{b}/{x}','sha256':hashlib.sha256(d).hexdigest(),'size':len(d)})
+json.dump({'version':v,'build':int(b),'base':int(base),'notes':notes,'parts':parts,'apk':json.load(open('update/version.json')).get('apk','')},open('update/version.json','w'),indent=1)
 print(f'update {v} ready, {n/2**20:.1f} MB. Commit update/ and push, and every headset picks it up.')
 P

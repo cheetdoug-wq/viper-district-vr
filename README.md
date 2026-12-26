@@ -4,6 +4,18 @@ A police tactical shooter for Meta Quest 2, 3, 3S and Pro. Built with Godot 4.5.
 
 Breach locked doors, shout suspects down, watch for the ones who fake it, cuff them or fight them, drive the cruisers, and chase a truck from the door of a police helicopter before you finish it on the ground.
 
+19 missions and random raids across 14 maps, 17 guns you load by hand, 24 kinds of suspects, a sandbox, and a precinct to walk around in.
+
+## New in 4.0
+
+- **Four maps:** the Golden Cobra casino, St. Mary's Hospital, the Apex Tower rooftop floors and Copperhead Yard.
+- **Nine missions** that carry the story on after Kane.
+- **Nine guns:** Colt .45, Desert Eagle, Tec-9, Vector, SCAR, marksman rifle, bolt-action sniper, M249 and an auto shotgun. The scopes work.
+- **Thirteen suspects:** shield men, snipers with a laser that gives them away, machine gunners, firebugs, black-badge soldiers who throw grenades, and four new bosses.
+- **Looks:** real sunlight with soft shadows outdoors.
+- **Speed:** the game no longer draws what is behind walls, and there is a Graphics page in the settings.
+- **Fixes:** shots at feet and waists count, shots just over a head no longer do.
+
 ## Install
 
 1. Download the newest APK (link in [`update/version.json`](update/version.json), field `apk`).
@@ -16,8 +28,8 @@ You only do this once. After that the game looks here for `update/version.json` 
 
 1. Change what you want.
 2. In `scripts/data.gd` raise `BUILD` by one and set `VERSION`. Leave `APK` alone.
-3. `GODOT=/path/to/godot tools/release_update.sh 5 3.1 "What changed"`
-4. Commit `update/` and push.
+3. `GODOT=/path/to/godot tools/release_update.sh 6 4.0 "What changed"`
+4. Commit `update/` and push. Big updates are cut into several packs by themselves, because GitHub takes files up to 100 MB.
 
 `base/full.pck` holds what is inside the APK people installed. It is too big for GitHub, so make it once with `tools/make_base.sh` from the commit that APK was built from (for 3.0 that is commit `d858744`).
 

@@ -375,26 +375,29 @@ func flying() -> void:
 		return
 
 # ---- using it
+func ignite() -> void:
+	arm_t = 0.0
+	set_physics_process(true)
+	if id == "Molotov":
+		var f := G.fx.bursts.boom[0] as CPUParticles3D
+		var p := CPUParticles3D.new()
+		p.mesh = f.mesh
+		p.amount = 6
+		p.lifetime = 0.35
+		p.scale_amount_min = 0.08
+		p.scale_amount_max = 0.16
+		p.gravity = Vector3(0, 1.6, 0)
+		p.color = Color(1, 0.5, 0.15, 0.8)
+		p.position = Vector3(0, half.y, 0)
+		add_child(p)
 func trigger(h, on: bool) -> void:
 	if not on:
 		return
 	if kind == "nade":
 		if arm_t < 0:
-			arm_t = 0.0
+			ignite()
 			G.play("dry", global_position, 0.8)
 			h.buzz(0.6, 0.05)
-			if id == "Molotov":
-				var f := G.fx.bursts.boom[0] as CPUParticles3D
-				var p := CPUParticles3D.new()
-				p.mesh = f.mesh
-				p.amount = 6
-				p.lifetime = 0.35
-				p.scale_amount_min = 0.08
-				p.scale_amount_max = 0.16
-				p.gravity = Vector3(0, 1.6, 0)
-				p.color = Color(1, 0.5, 0.15, 0.8)
-				p.position = Vector3(0, half.y, 0)
-				add_child(p)
 		return
 	if kind != "pickup":
 		return

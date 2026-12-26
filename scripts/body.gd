@@ -4,7 +4,11 @@ extends Node3D
 const TREE := {1: [1, 2], 2: [2], 3: [3, 4, 5], 4: [4, 5], 5: [5], 6: [6, 7, 8], 7: [7, 8], 8: [8], 9: [9, 10], 10: [10], 11: [11, 12], 12: [12]}
 const PIVOT := {1: "Head", 2: "Head", 3: "LeftArm", 4: "LeftForeArm", 5: "LeftHand", 6: "RightArm", 7: "RightForeArm", 8: "RightHand", 9: "LeftUpLeg", 10: "LeftLeg", 11: "RightUpLeg", 12: "RightLeg"}
 # bone, end bone, radius, body part
-const ZONES := [["Head", "", 0.118, 1], ["Neck", "Head", 0.07, 1], ["Spine2", "Neck", 0.175, 0], ["Spine", "Spine2", 0.165, 0], ["Hips", "Spine", 0.165, 0], ["LeftArm", "LeftForeArm", 0.07, 3], ["LeftForeArm", "LeftHand", 0.058, 4], ["RightArm", "RightForeArm", 0.07, 6], ["RightForeArm", "RightHand", 0.058, 7], ["LeftUpLeg", "LeftLeg", 0.095, 9], ["LeftLeg", "LeftFoot", 0.075, 10], ["RightUpLeg", "RightLeg", 0.095, 11], ["RightLeg", "RightFoot", 0.075, 12]]
+# bone, end bone, radius, part; the last two move the ends, as seen on somebody standing straight (x = their left, z = forward)
+const ZONES := [["Head", "", 0.108, 1, Vector3(0, 0.02, 0.015), Vector3(0, 0.105, 0.02)], ["Neck", "Head", 0.07, 1], ["Spine2", "Neck", 0.165, 0], ["Spine", "Spine2", 0.155, 0], ["Hips", "Spine", 0.150, 0],
+	["Hips", "Spine2", 0.125, 0, Vector3(0.075, -0.04, 0), Vector3(0.065, 0, 0)], ["Hips", "Spine2", 0.125, 0, Vector3(-0.075, -0.04, 0), Vector3(-0.065, 0, 0)],
+	["LeftFoot", "", 0.050, 10, Vector3(0, -0.035, -0.03), Vector3(0.015, -0.055, 0.17)], ["RightFoot", "", 0.050, 12, Vector3(0, -0.035, -0.03), Vector3(-0.015, -0.055, 0.17)],
+	 ["LeftArm", "LeftForeArm", 0.07, 3], ["LeftForeArm", "LeftHand", 0.058, 4], ["RightArm", "RightForeArm", 0.07, 6], ["RightForeArm", "RightHand", 0.058, 7], ["LeftUpLeg", "LeftLeg", 0.095, 9], ["LeftLeg", "LeftFoot", 0.075, 10], ["RightUpLeg", "RightLeg", 0.095, 11], ["RightLeg", "RightFoot", 0.075, 12]]
 # ragdoll: bone, end bone, radius, mass, parent, joint (c = ball, h = hinge), swing, twist / hinge range, parts it dies with
 const RAG := [["Hips", "Spine1", 0.13, 14.0, "", "", 0, 0, 0], ["Spine1", "Neck", 0.15, 20.0, "Hips", "c", 32, 22, 0], ["Neck", "Head", 0.10, 5.0, "Spine1", "c", 42, 38, 1], ["LeftArm", "LeftForeArm", 0.055, 2.6, "Spine1", "c", 85, 40, 3], ["LeftForeArm", "LeftHand", 0.045, 2.0, "LeftArm", "h", -5, 140, 4], ["RightArm", "RightForeArm", 0.055, 2.6, "Spine1", "c", 85, 40, 6], ["RightForeArm", "RightHand", 0.045, 2.0, "RightArm", "h", -5, 140, 7], ["LeftUpLeg", "LeftLeg", 0.075, 7.5, "Hips", "c", 62, 22, 9], ["LeftLeg", "LeftFoot", 0.055, 4.5, "LeftUpLeg", "h", -2, 135, 10], ["RightUpLeg", "RightLeg", 0.075, 7.5, "Hips", "c", 62, 22, 11], ["RightLeg", "RightFoot", 0.055, 4.5, "RightUpLeg", "h", -2, 135, 12]]
 const SPURT := {1: "Neck", 2: "Head", 3: "LeftArm", 4: "LeftForeArm", 5: "LeftHand", 6: "RightArm", 7: "RightForeArm", 8: "RightHand", 9: "LeftUpLeg", 10: "LeftLeg", 11: "RightUpLeg", 12: "RightLeg"}
@@ -243,7 +247,11 @@ func ray(a: Vector3, b: Vector3, fat := 0.0) -> Dictionary:
 			continue
 		var t := bone(z[0])
 		var p := t.origin
-		var e: Vector3 = at(z[1]) if z[1] != "" else p + (t.basis * (rest.Head.basis.inverse() * Vector3(0, 0.17, 0.01)))
+		var e: Vector3 = at(z[1]) if z[1] != "" else p
+		if z.size() > 4:
+			var tb: Basis = t.basis * rest[z[0]].basis.inverse()
+			e += tb * (z[5] as Vector3)
+			p += tb * (z[4] as Vector3)
 		var r: float = z[2] * sc + fat
 		var pr := Geometry3D.get_closest_points_between_segments(a, b, p, e)
 		var dist := pr[0].distance_to(pr[1])
@@ -253,14 +261,14 @@ func ray(a: Vector3, b: Vector3, fat := 0.0) -> Dictionary:
 		if tt < bt:
 			bt = tt
 			best = {"t": tt, "p": a + d * tt, "seg": z[3], "bone": z[0]}
-		if best.get("bone") == "Head" and (mask.x & 4) and best.p.y > p.y + 0.09:
+		if best.get("bone") == "Head" and z[0] == "Head" and (mask.x & 4) and best.p.y > p.y + 0.09:
 			best.seg = 2
 	return best
 func nearest(p: Vector3, reach := 0.2) -> Dictionary:
 	var best := {}
 	var bd := reach
 	for z in ZONES:
-		if z[3] > 0 and not (mask.x & (1 << z[3])):
+		if z[3] > 0 and not (mask.x & (1 << z[3])) or z.size() > 4 and z[0] != "Head":
 			continue
 		var a := at(z[0])
 		var e := at(z[1]) if z[1] != "" else a + Vector3.UP * 0.15

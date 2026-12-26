@@ -94,7 +94,7 @@ func _ready() -> void:
 		# second hand steadies it
 		if g != "Taser":
 			var o: Array = it.offer(Transform3D(Basis.looking_at(fwd(), Vector3.UP), it.global_transform * Vector3(0.2 if g in ["Rifle", "Shotgun"] else 0.1 if g == "Smg" else 0.0, -0.02, 0)), L)
-			await move(L, it.global_transform * Vector3(0.2 if g in ["Rifle", "Shotgun"] else 0.12 if g == "Smg" else it.D.palm.x, -0.02 if g != "Handgun" else it.D.palm.y, 0), fwd())
+			await move(L, it.global_transform * (it.D.fore if it.D.has("fore") and g not in ["Rifle", "Shotgun", "Smg"] else Vector3(0.2 if g in ["Rifle", "Shotgun"] else 0.12 if g == "Smg" else it.D.palm.x, -0.02 if g != "Handgun" else it.D.palm.y, 0)), fwd())
 			await grip(L, true)
 			ok(L.item == it and L.part == "fore", "second hand on (%s)" % L.part)
 			await grip(L, false)

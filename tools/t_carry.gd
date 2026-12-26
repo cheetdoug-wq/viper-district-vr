@@ -16,11 +16,12 @@ func _ready() -> void:
 	c.fov = 48
 	add_child(c)
 	c.make_current()
-	for k in 2:
+	for k in ceili(L2.size() / 4.0):
 		for q in 4:
-			L2[q + (1 - k) * 4].visible = false
-			L2[q + k * 4].visible = true
-		var m: Vector3 = (L2[k * 4 + 1].global_position + L2[k * 4 + 2].global_position) * 0.5 + Vector3.UP * 1.25
+			pass
+		for q in L2.size():
+			L2[q].visible = q / 4 == k
+		var m: Vector3 = (L2[k * 4].global_position + L2[mini(k * 4 + 3, L2.size() - 1)].global_position) * 0.5 + Vector3.UP * 1.25
 		var f: Vector3 = L2[k * 4].fwd()
 		c.global_position = m + f * 2.6 + Vector3.UP * 0.2
 		c.look_at(m)

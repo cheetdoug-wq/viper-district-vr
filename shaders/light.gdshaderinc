@@ -4,6 +4,8 @@ uniform highp sampler3D vol_b : filter_linear, repeat_disable;
 uniform vec3 vol_o = vec3(0.0);
 uniform vec3 vol_s = vec3(1.0);
 uniform float vol_k = 1.0;
+uniform vec3 vol_sd = vec3(0.0, 1.0, 0.0);  // sunlight past the edge of the baked light
+uniform vec3 vol_sc = vec3(0.0);
 global uniform vec4 g_flash;
 global uniform vec4 g_torch_p;
 global uniform vec4 g_torch_d;
@@ -21,8 +23,8 @@ void volume(vec3 p, out vec4 e, out vec4 d) {
 	vec4 a = textureLod(vol_a, u, 0.0), b = textureLod(vol_b, u, 0.0);
 	vec3 o = max(vec3(0.0), max(-u, u - 1.0));
 	float away = clamp((o.x + o.y + o.z) * 9.0, 0.0, 1.0);
-	e = vec4(a.rgb * a.rgb * vol_k * g_power * (1.0 - away), mix(a.a, 1.0, away));
-	vec3 q = b.xyz * 2.0 - 1.0;
+	e = vec4(mix(a.rgb * a.rgb * vol_k, vol_sc, away) * g_power, mix(a.a, 1.0, away));
+	vec3 q = mix(b.xyz * 2.0 - 1.0, vol_sd, away);
 	float l = min(1.0, length(q));
 	d = l > 0.02 ? vec4(q / l, l) : vec4(0.0, 1.0, 0.0, 0.0);
 }

@@ -13,6 +13,15 @@ Everything below is used with thanks. Models were cut up, rescaled, re-textured 
 | [Remington 870 Police Magnum 12 Gauge Shotgun](https://sketchfab.com/3d-models/remington-870-police-magnum-12-gauge-shotgun-eea11de7e9d24b6683962b8388c319eb) | 8sianDude | CC BY 4.0 |
 | [MP5 submachinegun](https://sketchfab.com/3d-models/mp5-submachinegun-2a9ce66fe96643fc8f20927401e5054c) | Michael Karel | CC BY 4.0 |
 | [AK-74M Assault Rifle](https://sketchfab.com/3d-models/ak-74m-assault-rifle-9084c3bae8224d338103997bc3101480) | FJH | CC BY 4.0 |
+| [Colt 1911](https://sketchfab.com/3d-models/colt-1911-e9c4fa703b6f4b388d84068c417da642) | Hung Do | CC BY 4.0 |
+| [M4 Super 90 (JW2) Brand-Friendly version](https://sketchfab.com/3d-models/m4-super-90-jw2-brand-friendly-version-7e472e24152246708cac8b6f1613c7a8) | 8sianDude | CC BY 4.0 |
+| [Desert Eagle](https://sketchfab.com/3d-models/desert-eagle-cabde59f5cf24effaf80536e35d04e95) | ELIZION | CC BY 4.0 |
+| [KRSV VECTOR](https://sketchfab.com/3d-models/krsv-vector-609166faf8e5416f957c88e0af657e09) | h1ggs | CC BY 4.0 |
+| [Tec-9](https://sketchfab.com/3d-models/tec-9-fed8b9bad25242b8ba7c81d675ff050f) | wallon | CC BY 4.0 |
+| [Sniper](https://sketchfab.com/3d-models/sniper-cdefd833b4b5407ba32c53c9e7f50cae) | DJMaesen | CC BY 4.0 |
+| [LMG](https://sketchfab.com/3d-models/lmg-8c24d7374ea64bdab1c30f49c69d5ed8) | DJMaesen | CC BY 4.0 |
+| [HK G28 Sniper Rifle](https://sketchfab.com/3d-models/hk-g28-sniper-rifle-997840668e1e4c1384c7220563323085) | trolosqlfod | CC BY 4.0 |
+| [SCAR L](https://sketchfab.com/3d-models/scar-l-48141819356643559761da09dd9e7841) | Daniel Abeleira | CC BY 4.0 |
 | [Fairheaven LT '80 Cop Cruiser - Low poly model](https://sketchfab.com/3d-models/fairheaven-lt-80-cop-cruiser-low-poly-model-61766c1e6e1e4b2b803c174f33433a74) | Daniel Zhabotinsky | CC BY 4.0 |
 | [Phoenix 455 '71 - Low poly model](https://sketchfab.com/3d-models/phoenix-455-71-low-poly-model-955edc733c6d44fabc0ad7c246a15896) | Daniel Zhabotinsky | CC BY 4.0 |
 | [Shvan '92 - Low poly model](https://sketchfab.com/3d-models/shvan-92-low-poly-model-09d718c9cf72401b8534d265a06a803f) | Daniel Zhabotinsky | CC BY 4.0 |

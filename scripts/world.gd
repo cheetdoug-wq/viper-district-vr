@@ -19,6 +19,9 @@ var sky_m: ShaderMaterial
 var tick_n := 0
 var cell_map := {}
 var statics: Node3D
+var vis := {}  # worked out ahead of time: which pieces of the map can be seen from which floor
+var vis_at := -2
+var vis_t := 0
 var extra: Node3D
 
 func _ready() -> void:
@@ -72,6 +75,7 @@ func load_map(n: String) -> void:
 		statics.add_child(pi)
 		pi.visibility_range_end = 42.0
 		pi.lod_bias = 0.6
+	load_vis(n)
 	var sb := StaticBody3D.new()
 	sb.collision_layer = 1
 	sb.collision_mask = 0
@@ -249,19 +253,26 @@ func fire(o: Vector3, d: Vector3, gun: String, who) -> void:
 		var from := o
 		var pw := 1.0
 		var skip: Array = []
-		var end := o + e * 60.0
+		var end := o + e * 90.0
 		for pass_ in 3:
-			var h := bullet(from, e, 90.0, who, 0.0, skip)
+			var h := bullet(from, e, 160.0, who, 0.0, skip)
 			end = h.p
 			if h.has("npc"):
 				var k = h.npc
+				if k.guard_vis:
+					var sp: Vector3 = k.shield_hit(from, e)
+					if sp != Vector3.INF:
+						k.shield_dent(sp, D.dmg * pw * (1.8 if D.get("pen", false) else 1.0))
+						G.fx.impact(sp, -e, n > 1)
+						end = sp
+						break
 				if not groups.has(k):
 					groups[k] = []
 				h.dist = o.distance_to(h.p)
 				h.pw = pw
 				h.d = e
 				groups[k].append(h)
-				if gun in ["Rifle", "Ak", "Revolver"] and pw > 0.4:
+				if D.get("pen", false) and pw > 0.4:
 					skip.append(k)
 					from = h.p
 					pw *= 0.5
@@ -299,14 +310,8 @@ func fire(o: Vector3, d: Vector3, gun: String, who) -> void:
 		var L: Array = groups[k]
 		var fo := 1.0
 		var ds: float = L[0].dist
-		if gun == "Pump":
-			fo = clampf(1.25 - ds / 30.0, 0.2, 1.1)
-		elif gun == "Shotgun":
-			fo = clampf(1.25 - ds / 22.0, 0.15, 1.1)
-		elif gun == "Smg":
-			fo = clampf(1.15 - ds / 70.0, 0.5, 1.0)
-		else:
-			fo = clampf(1.2 - ds / 130.0, 0.6, 1.0)
+		var f: Array = D.get("fall", [1.2, 130.0, 0.6, 1.0])
+		fo = clampf(f[0] - ds / f[1], f[2], f[3])
 		for h in L:
 			k.hit({"p": h.p, "seg": h.seg, "bone": h.bone, "d": h.d, "dmg": D.dmg * h.pw * fo * (0.45 if who != null else 1.0), "gun": gun, "pellets": L.size(), "dist": ds, "mine": who == null})
 
@@ -390,10 +395,58 @@ func far_spot(p: Vector3, from: Vector3) -> Vector3:
 func safe_spot() -> Vector3:
 	var c := cells[star.get_closest_point(G.player.global_position)] if star else spawn_at
 	return c + Vector3.UP * 0.05
+func load_vis(n: String) -> void:
+	vis = {}
+	vis_at = -2
+	var f := "res://gen/vis_%s.json" % n
+	if not FileAccess.file_exists(f):
+		return
+	var j: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(f))
+	if int(j.m) != statics.get_child_count():  # made for another version of this map
+		return
+	var ix := {}
+	for i in int(j.n):
+		ix[Vector3i(int(j.at[i * 3]), int(j.at[i * 3 + 1]), int(j.at[i * 3 + 2]))] = i
+	vis = {"w": float(j.w), "ix": ix, "see": Marshalls.base64_to_raw(j.see), "sb": (int(j.m) + 7) / 8, "far": Marshalls.base64_to_raw(j.far), "fb": (int(j.n) + 7) / 8}
+# the piece of floor a point belongs to, or -1
+func block(p: Vector3) -> int:
+	var w: float = vis.w
+	var k := Vector3i(floori(p.x / w), roundi(p.y / 1.5), floori(p.z / w))
+	for d in [Vector3i.ZERO, Vector3i(0, -1, 0), Vector3i(0, 1, 0)]:
+		if vis.ix.has(k + d):
+			return vis.ix[k + d]
+	for d in [Vector3i(-1, 0, 0), Vector3i(1, 0, 0), Vector3i(0, 0, -1), Vector3i(0, 0, 1)]:
+		if vis.ix.has(k + d):
+			return vis.ix[k + d]
+	return -1
+func can_see(a: int, b: int) -> bool:
+	return a < 0 or b < 0 or (vis.far[a * vis.fb + (b >> 3)] >> (b & 7)) & 1 == 1
+# leave out whatever is behind walls
+func cull() -> void:
+	if vis.is_empty() or statics == null:
+		return
+	var P: Player = G.player
+	var e := P.eye()
+	var at := block(Vector3(e.x, P.global_position.y, e.z)) if G.opts.get("cull", true) else -1
+	if at != vis_at:
+		vis_at = at
+		var c := statics.get_children()
+		for i in c.size():
+			c[i].visible = at < 0 or (vis.see[at * vis.sb + (i >> 3)] >> (i & 7)) & 1 == 1
+	vis_t += 1
+	for i in people.size():
+		if (i + vis_t) % 4 == 0:
+			var n: NPC = people[i]
+			n.body.visible = n.visible_d < 4.0 or can_see(at, block(n.global_position))
+	if vis_t % 9 == 0:
+		for it in get_children():
+			if it is Item and it.kind == "prop":
+				it.visible = it.held() or can_see(at, block(Vector3(it.global_position.x, it.global_position.y - it.half.y, it.global_position.z)))
 func _physics_process(_dt: float) -> void:
 	tick_n += 1
 	if G.player == null:
 		return
+	cull()
 	if tick_n % 3 == 0 and not G.player.car:
 		for d in doors:
 			if d.held == null and d.global_position.distance_squared_to(G.player.global_position) < 7.0:

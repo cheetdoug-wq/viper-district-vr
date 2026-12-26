@@ -110,12 +110,22 @@ func _ready() -> void:
 	snap = G.save.load if G.save.load.size() else [[0, "gun", "Handgun"], [1, "gun", "Taser"], [2, "gun", "Smg"], [3, "melee", "Baton"], [4, "nade", "Flashbang"], [5, "nade", "FragGrenade"]]
 	intro = G.save.first
 	await to_hub()
+# only the headset has these. The size of the picture has to be set before the first frame: changing it later rebuilds the headset's screens
+func graphics(first := false) -> void:
+	var o := xr as OpenXRInterface
+	if not o or not o.is_initialized():
+		return
+	if first and absf(o.render_target_size_multiplier - float(G.opts.sharp)) > 0.001:
+		o.render_target_size_multiplier = G.opts.sharp
+	if o.foveation_level != int(G.opts.edge):
+		o.foveation_level = int(G.opts.edge)
 func start_xr() -> void:
 	xr = XRServer.find_interface("OpenXR")
 	if xr and xr.is_initialized():
 		get_viewport().use_xr = true
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		var o := xr as OpenXRInterface
+		graphics(true)
 		o.session_begun.connect(func(): var r: float = o.get_display_refresh_rate(); if r >= 60: G.rate = r; Engine.physics_ticks_per_second = int(round(r)))
 		o.pose_recentered.connect(func(): G.player.recentre())
 		o.session_visible.connect(func(): paused = true)
@@ -190,10 +200,12 @@ func dress_player() -> void:
 		var it := Item.make(q[1], q[2])
 		G.world.add_child(it)
 		P.stow(it, P.slots[int(q[0])])
-	P.mags = {"Handgun": 5, "Taser": 3, "Smg": 0, "Rifle": 0, "Ak": 0, "Pump": 0, "Shotgun": 0, "Revolver": 0}
+	P.mags = {}
+	for g in Data.GUNS:
+		P.mags[g] = Data.spares(g) if g in ["Handgun", "Taser"] else 0
 	for q in snap:
-		if q[1] == "gun" and q[2] not in ["Handgun", "Taser"]:
-			P.mags[q[2]] = {"Smg": 6, "Rifle": 6, "Ak": 6, "Pump": 12, "Shotgun": 9, "Revolver": 5}[q[2]]
+		if q[1] == "gun":
+			P.mags[q[2]] = Data.spares(q[2])
 	P.last_gun = "Handgun"
 	P.place_slots()
 
@@ -391,12 +403,20 @@ func start(i: int) -> void:
 # a job nobody has seen before
 func roll_raid() -> Dictionary:
 	var m: Dictionary = Data.RAID.duplicate(true)
-	m.map = ["Motel", "CityBlock", "Subway", "Warehouse", "Nightclub", "Docks", "PoliceStation", "Mansion"].pick_random()
+	m.map = Data.RAID_MAPS.pick_random()
 	m.title = Data.RAIDS.pick_random()
 	var n := randi_range(6, 9) + int(G.opts.diff)
-	var mix := {"thug": 4.0, "runner": 1.5, "gunman": 3.0, "bruiser": 1.0, "shotgunner": 1.5, "rifleman": 1.5, "heavy": 0.7}
+	var mix: Dictionary = [
+		{"thug": 4.0, "runner": 1.5, "gunman": 3.0, "bruiser": 1.0, "shotgunner": 1.5, "rifleman": 1.5, "heavy": 0.7},
+		{"sprayer": 4.0, "thug": 2.0, "slinger": 1.5, "torcher": 1.2, "runner": 1.5, "shotgunner": 1.0, "shield": 0.6},
+		{"suit": 3.0, "operator": 3.0, "elite": 1.0, "shield": 1.0, "slinger": 1.0},
+		{"rifleman": 3.0, "gunman": 2.0, "elite": 1.0, "gunner": 0.7, "torcher": 0.8, "heavy": 0.5}].pick_random()
+	if m.map in ["Junkyard", "Docks", "Skyline"]:
+		mix.sniper = 0.9
 	for i in n:
 		var k := weighted(mix)
+		if k in ["sniper", "gunner"] and m.enemies.has(k):
+			k = m.enemies.keys()[0]
 		m.enemies[k] = int(m.enemies.get(k, 0)) + 1
 	m.goals = []
 	var r := randf()
@@ -838,7 +858,7 @@ func start_heli() -> void:
 	heli.start(chase)
 	heli.board(P)
 	# Air One keeps a rifle by the door
-	if not P.slots.any(func(s): return is_instance_valid(s.item) and s.item is Gun and s.item.id in ["Rifle", "Ak", "Smg"]):
+	if not P.slots.any(func(s): return is_instance_valid(s.item) and s.item is Gun and Data.GUNS[s.item.id].auto):
 		for s in P.slots:
 			if s.t in ["back", "shoulder"] and not is_instance_valid(s.item):
 				var it := Item.make("gun", "Rifle")
@@ -984,17 +1004,16 @@ func fill_racks() -> void:
 	racks = []
 	var x := 8.6
 	var flat := Basis(Vector3(0, 1, 0), PI)
-	for g in [["Rifle", "Ak"], ["Shotgun", "Pump"], ["Smg", "Smg"]]:
-		for z in 2:
-			if owns(g[z]):
-				rack("gun", g[z], Transform3D(flat, Vector3(x + (1.0 if g[0] == "Rifle" else 0.75), [1.62, 2.12][z], -21.24)))
-		x += 1.9 if g[0] == "Rifle" else 1.5
-	var y := 2.0
-	for g in ["Handgun", "Revolver", "Taser"]:
+	var i := 0
+	for g in ["Rifle", "Scar", "Ak", "Lmg", "Dmr", "Sniper", "Pump", "Auto12", "Smg", "Vector", "Shotgun"]:
 		if owns(g):
-			rack("gun", g, Transform3D(flat, Vector3(14.2, y, -21.24)))
-			rack("gun", g, Transform3D(flat, Vector3(14.9, y, -21.24)))
-		y -= 0.42
+			rack("gun", g, Transform3D(flat, Vector3(9.35 + (i % 4) * 1.32, 2.28 - (i / 4) * 0.42, -21.24)))
+			i += 1
+	i = 0
+	for g in ["Handgun", "Colt", "Revolver", "Eagle", "Tec9", "Taser"]:
+		if owns(g):
+			rack("gun", g, Transform3D(flat, Vector3(14.35 + (i % 2) * 0.62, 2.10 - (i / 2) * 0.42, -21.24)))
+			i += 1
 	x = 15.9
 	for g in ["Baton", "Bat", "Crowbar", "Knife"]:
 		if owns(g):
@@ -1012,9 +1031,9 @@ func fill_racks() -> void:
 	for g in ["AmmoBox", "RiotShield", "GasCan"]:
 		rack("nade" if g == "GasCan" else "pickup", g, Transform3D(Basis(), Vector3(x, 0.92, -18.05)))
 		x += 0.75
-	for i in 4:
-		if owns(["Handgun", "Smg", "Rifle", "Revolver"][i]):
-			rack("gun", ["Handgun", "Smg", "Rifle", "Revolver"][i], Transform3D(Basis(Vector3.RIGHT, PI / 2) * Basis(Vector3(0, 1, 0), PI), Vector3(-9.05, 1.03, -9.6 - i * 3.0)))
+	for j in 4:
+		if owns(["Handgun", "Smg", "Rifle", "Revolver"][j]):
+			rack("gun", ["Handgun", "Smg", "Rifle", "Revolver"][j], Transform3D(Basis(Vector3.RIGHT, PI / 2) * Basis(Vector3(0, 1, 0), PI), Vector3(-9.05, 1.03, -9.6 - j * 3.0)))
 func rack_tick(dt: float) -> void:
 	for a in again.duplicate():  # knocked-out dummies come back
 		a[2] -= dt

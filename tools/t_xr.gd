@@ -1,5 +1,7 @@
 extends Node
 func _ready() -> void:
+	if OS.get_environment("SHARP") != "":
+		G.opts.sharp = float(OS.get_environment("SHARP"))
 	var g = load("res://main.tscn").instantiate()
 	add_child(g)
 	var t := Time.get_ticks_msec()
@@ -20,5 +22,12 @@ func _ready() -> void:
 		print("image ", im.get_size())
 	await get_tree().create_timer(2).timeout
 	print("fps ", Engine.get_frames_per_second(), " cam ", P.cam.position)
+	for q in [[0.8, 3], [1.3, 0], [1.0, 2]]:
+		G.opts.sharp = q[0]
+		G.opts.edge = q[1]
+		g.graphics()
+		for i in 12:
+			await get_tree().process_frame
+		print("graphics ", q, " > size ", o.get_render_target_size(), " times ", o.render_target_size_multiplier, " foveation ", o.foveation_level, " fps ", Engine.get_frames_per_second())
 	print("XRDONE")
 	get_tree().quit()

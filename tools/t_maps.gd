@@ -3,7 +3,10 @@ func _ready() -> void:
 	await boot()
 	var k := int(OS.get_environment("M"))
 	var names := Data.MAPS.keys().filter(func(q): return q != "Hub")
-	for i in [k * 2, k * 2 + 1]:
+	var todo := [k * 2, k * 2 + 1]
+	if OS.get_environment("ONLY") != "":
+		todo = Array(OS.get_environment("ONLY").split(",")).map(func(q): return names.find(q))
+	for i in todo:
 		await game.free_roam(names[i])
 		await wait(8)
 		var W = G.world
