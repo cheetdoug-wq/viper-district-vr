@@ -67,7 +67,9 @@ func settle() -> void:
 				if not G.save[k].has("99"):
 					G.save[k]["99"] = G.save[k]["10"]
 				G.save[k].erase("10")
-	G.save["v"] = 4
+	if v < 5 and Updater.store() and int(G.opts.gore) == 1:  # the Meta version used to hold it back
+		G.opts.gore = 2
+	G.save["v"] = 5
 func _ready() -> void:
 	G.game = self
 	settle()
@@ -125,8 +127,9 @@ func _ready() -> void:
 	make_wrist()
 	updater = Updater.new()
 	add_child(updater)
-	if Updater.store():  # what the store allows
+	if Updater.mild():  # what the store allows
 		G.opts.gore = mini(int(G.opts.gore), 1)
+	if Updater.store():
 		add_child(load("res://scripts/owner.gd").new())  # by path: a new class name would break updates for 3.0
 	snap = G.save.load if G.save.load.size() else [[0, "gun", "Handgun"], [1, "gun", "Taser"], [2, "gun", "Smg"], [3, "melee", "Baton"], [4, "nade", "Flashbang"], [5, "nade", "FragGrenade"]]
 	intro = G.save.first

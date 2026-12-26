@@ -10,6 +10,12 @@ Breach locked doors, shout suspects down, watch for the ones who fake it, cuff t
 
 19 missions and random raids across 14 maps, 17 guns you load by hand, 24 kinds of suspects, a sandbox, and a precinct to walk around in.
 
+## New in 4.0.2
+
+- Hands close properly round the handle of every gun, with one hand or two.
+- Keep shooting the same arm, leg or head and it comes off, whatever gun you use. Bosses hold together until they are down.
+- Wounds pump blood for a few seconds. Gore can still be turned down in Settings > Gameplay.
+
 ## New in 4.0
 
 - **Four maps:** the Golden Cobra casino, St. Mary's Hospital, the Apex Tower rooftop floors and Copperhead Yard.
@@ -58,4 +64,4 @@ If an update fails to start three times, the game drops it and goes back to the 
 
 To build an APK yourself: open the project in Godot 4.5.1, run Project > Install Android Build Template, add `apply from: "../../tools/quest_manifest.gradle"` at the end of `android/build/build.gradle`, and set your own signing key in the environment variables `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `_USER` and `_PASSWORD`.
 
-Export presets: `Quest` updates itself. `Store` has no updater, asks for no internet permission and has dismemberment switched off.
+Export presets: `Quest` updates itself. `Store` has no updater and asks for no internet permission. Set `MILD` in `scripts/updater.gd` to true to switch dismemberment off in it before a store review.

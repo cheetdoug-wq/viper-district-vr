@@ -469,6 +469,12 @@ func copy_pose(g: Body) -> void:
 		g.skel.set_bone_pose_position(i, skel.get_bone_pose_position(i))
 		g.skel.set_bone_pose_rotation(i, skel.get_bone_pose_rotation(i))
 		g.skel.set_bone_pose_scale(i, skel.get_bone_pose_scale(i))
+# a hole that pumps for a few seconds
+func spurt_at(p: Vector3, bn: String, out: Vector3) -> void:
+	if spurts.size() >= 4 or not ids.has(bn):
+		return
+	var t := bone(bn)
+	spurts.append([bn, randf_range(2.5, 5.0), 0.8, t.affine_inverse() * p, t.basis.orthonormalized().inverse() * out.normalized()])
 func tick_spurts(dt: float) -> void:
 	for s in spurts.duplicate():
 		s[1] -= dt

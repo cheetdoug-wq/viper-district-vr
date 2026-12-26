@@ -1131,6 +1131,10 @@ func hit(h: Dictionary) -> void:
 	elif dmg > 25:
 		G.fx.blood(h.p, d, 0.35)
 		body.bleed(h.p, h.bone, 0.07)
+	if G.opts.gore == 2 and (not mel or blade):
+		meat[seg] = float(meat.get(seg, 0.0)) + dmg
+		if dmg > 30.0 and randf() < (0.7 if seg in [1, 2] else 0.4):
+			body.spurt_at(h.p, h.bone, -d)
 	if not alive:
 		hurt_corpse(h)
 		return
@@ -1154,6 +1158,8 @@ func hit(h: Dictionary) -> void:
 		oops()
 		G.game.toast("They had already given up")
 	morale -= real * 0.004
+	if hp > 0.0 and seg > 2 and torn(seg) and team == "crim" and not dummy and not K.get("boss", false):  # nobody goes on fighting without an arm or a leg
+		hp = 0.0
 	if hp <= 0.0:
 		die(h)
 		return
@@ -1222,6 +1228,10 @@ func blast(at: Vector3, dmg: float, force: float) -> void:
 			cut(s, d, c)
 	if was and not alive:
 		body.par("burn", 0.35)
+# keep hitting the same arm, leg or head and it comes off, whatever you are shooting with
+var meat := {}
+func torn(seg: int) -> bool:
+	return G.opts.gore == 2 and float(meat.get(seg, 0.0)) > (190.0 if K.has("vest") else 125.0)
 # what a shot takes off, once they're dead (heads can go at the same moment)
 func maybe_cut(h: Dictionary) -> void:
 	if G.opts.gore < 2 or alive:
@@ -1238,7 +1248,11 @@ func maybe_cut(h: Dictionary) -> void:
 			cut(2, h.d, h.p, true)
 		elif blade and randf() < 0.3:
 			cut(1, h.d, h.p)
-	elif seg > 2 and ((sg and near and h.get("pellets", 1) > 1) or f > 84 or (Data.GUNS.get(h.get("gun", ""), {}).get("pen", false) and randf() < 0.14) or (blade and randf() < 0.4)):
+		elif torn(seg):
+			meat[seg] = 0.0
+			cut(1 if not body.has(2) else 2, h.d, h.p, true)
+	elif seg > 2 and (torn(seg) or (sg and near and h.get("pellets", 1) > 1) or f > 84 or (Data.GUNS.get(h.get("gun", ""), {}).get("pen", false) and randf() < 0.14) or (blade and randf() < 0.4)):
+		meat[seg] = 0.0
 		cut(seg, h.d, h.p)
 func cut(seg: int, d: Vector3, p: Vector3, burst_ := false) -> void:
 	if not body.has(seg):

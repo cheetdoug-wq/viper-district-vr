@@ -297,13 +297,13 @@ func blood(at: Vector3, dir: Vector3, k := 1.0, through := false) -> void:
 func gib_splash(at: Vector3) -> void:
 	if G.opts.gore < 2:
 		return
-	emit("chunks", at, Vector3.UP)
-	emit("spray", at, Vector3.UP, 1.3)
+	emit("chunks", at, Vector3.UP, 1.25)
+	emit("spray", at, Vector3.UP, 1.5)
 	emit("mist", at, Vector3.UP)
 	emit("mist", at + Vector3.UP * 0.1, Vector3.UP, 0.7)
 	G.play("gore", at, 1.2)
-	gobs(at, Vector3.UP * 0.6, 9)
-	for i in 9:
+	gobs(at, Vector3.UP * 0.6, 12)
+	for i in 12:
 		fling(at, Vector3(randf_range(-1, 1), randf_range(-1, 0.35), randf_range(-1, 1)).normalized(), randf_range(0.4, 0.95))
 	splash_player(at, 2.0)
 # standing close gets you messy

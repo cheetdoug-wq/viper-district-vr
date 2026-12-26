@@ -19,6 +19,10 @@ func _init() -> void:
 		for n in j.meshes:
 			o[n] = mesh(j.meshes[n], true)
 		keep("heli", o)
+	elif what == "grips":  # only how the hands hold things
+		var c: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(RAW + "clips.json"))
+		c.erase("clips")
+		keep("clips", c)
 	elif what == "guns":  # only the guns and the hands on them
 		var o: Dictionary = load("res://gen/models.res").d.duplicate()
 		var j := js("guns")

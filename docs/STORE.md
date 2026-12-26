@@ -13,7 +13,7 @@ Developer Dashboard > Create New App > Meta Horizon Store. Package name: `com.vi
 
 ## 2. Build the store version
 
-Use the `Store` export preset. It switches off the self-updater (the store updates the game for everybody), leaves out the internet permission, and has no dismemberment. Meta's content rules don't allow "excessively violent content (including cannibalism, glorification of gore, and dismemberment)", so the full-gore build would be turned down.
+Use the `Store` export preset. It switches off the self-updater (the store updates the game for everybody), leaves out the internet permission, and adds the ownership check. Dismemberment is in it while you test. **Set `MILD` in `scripts/updater.gd` to true before you send it in for review:** Meta's content rules don't allow "excessively violent content (including cannibalism, glorification of gore, and dismemberment)", so the full-gore build would be turned down.
 
 ## 3. Upload to a private channel first
 

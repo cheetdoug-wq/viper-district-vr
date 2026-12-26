@@ -11,6 +11,11 @@ var http: HTTPRequest
 var parts: Array = []
 var at := 0
 var good_t := 0.0
+# The Meta version has everything while it is being tested. Meta's content rules don't allow dismemberment:
+# set this to true before sending the game in for the store review.
+const MILD := false
+static func mild() -> bool:
+	return store() and MILD
 static func store() -> bool:
 	return OS.has_feature("store")
 static func info() -> Dictionary:
