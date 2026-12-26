@@ -17,7 +17,7 @@ Use the `Store` export preset. It switches off the self-updater (the store updat
 
 ## 3. Upload to a private channel first
 
-Release Channels > Alpha > upload the APK. Invite people by email. They install it from their library like any other game, and new uploads reach them by themselves.
+Upload the APK to the Alpha channel with Meta VR Developer Hub or the Oculus Platform Utility. Invite people by email. They install it from their library like any other game, and new uploads reach them by themselves.
 
 ## 4. Test on a real headset
 
@@ -35,7 +35,7 @@ Release Channels > Alpha > upload the APK. Invite people by email. They install 
 
 ## 6. Submit
 
-Move the build to the Production channel and press Submit for Review, at least two weeks before you want it out. They check it against the technical requirements and the content rules. If something fails you get a list, fix it and submit again.
+Copy the build to the Production channel, fill in every step until all have a green check, then press Submit for Review on the Submission tab, at least two weeks before you want it out. They check it against the technical requirements and the content rules. If something fails you get a list, fix it and submit again.
 
 ## Things to settle first
 
