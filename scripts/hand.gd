@@ -77,7 +77,7 @@ func setup(p: Player, s: int) -> void:
 	add_child(ring)
 	Body.prepare()
 	var gb := Basis(Vector3(0, 0, -1), Vector3.UP, Vector3.RIGHT)
-	var gun_in_palm := Transform3D(gb, -(gb * (Data.GUNS.Handgun.palm as Vector3)))
+	var gun_in_palm := Transform3D(gb, -(gb * Vector3(-0.0368, -0.0276, -0.0152)))  # where the open hand sits on the controller
 	var R := Body.rest
 	var sk: Transform3D = R.RightHand.affine_inverse() * R.Socket_RightHand
 	K = gun_in_palm * sk.affine_inverse()
@@ -141,7 +141,7 @@ func hold_of() -> Dictionary:
 		return {}
 	return {"xf": xf_of(g[k]), "f": g[m + ("rf" if part == "grip" else "lf")]}
 func on_grip() -> bool:
-	return item.fit.get("under", "") != "" and item.D.has("under") and on_item.origin.distance_to(item.D.under - Vector3(0, 0.05, 0)) < 0.004
+	return item.fit.get("under", "") != "" and item.D.has("under") and on_item.origin.distance_to(item.D.under - Vector3(0, 0.043, 0)) < 0.004
 func bone_goal() -> Transform3D:
 	var q := hold_of()
 	if q.size():
@@ -152,7 +152,30 @@ func bone_goal() -> Transform3D:
 			elif item.D.has("run"):
 				t.origin.x += on_item.origin.x - item.D.fore.x
 		return item.global_transform * t
-	return palm_now() * K
+	var o := palm_now() * K
+	if reach_k > 0.0 and reach_gun and is_instance_valid(reach_gun) and reach_gun.slot:
+		o = o.orthonormalized().interpolate_with(reach_gun.global_transform * xf_of(G.clips.grips[reach_gun.id]["rh" if side == 1 else "mrh"]), reach_k)
+	return o
+# an empty hand closes round the grip in the holster before you squeeze
+var reach_gun: Gun
+var reach_k := 0.0
+func reach(dt: float) -> void:
+	var k := 0.0
+	if empty() and not P.car and not closed:
+		var p := palm_goal()
+		for s in P.slots:
+			if s.t == "hip" and is_instance_valid(s.item) and s.item is Gun and s.item.is_inside_tree():
+				var d: float = P.slot_grip(s).distance_to(p.origin)
+				var v := smoothstep(0.13, 0.05, d) * smoothstep(-0.1, 0.5, (s.item as Gun).global_basis.x.normalized().dot(-p.basis.z))
+				if v > k:
+					k = v
+					reach_gun = s.item
+	elif item and item == reach_gun:
+		reach_k = 0.0
+		return
+	reach_k = lerpf(reach_k, k, 1.0 - exp(-18.0 * dt))
+	if reach_k < 0.01:
+		reach_k = 0.0
 func buzz(a: float, t: float) -> void:
 	if grip_node is XRController3D and not sim:
 		grip_node.trigger_haptic_pulse("haptic", 0.0, clampf(a, 0, 1), t, 0.0)
@@ -225,6 +248,7 @@ func tick(dt: float) -> void:
 	drive(dt)
 	punch_gap -= dt
 	solid_wait -= dt
+	reach(dt)
 	if limb:
 		drag_limb(dt)
 	if npc:
@@ -310,7 +334,10 @@ func try_grab() -> void:
 			return
 	var o := best_offer(p)
 	var s := P.slot_at(p.origin)
-	if o[1] == null or (s.size() and o[0] > 0.06 and not (o[1] as Item).held()):
+	var first: bool = s.size() > 0 and o[1] != null and o[0] > 0.06 and not (o[1] as Item).held()
+	if s.size() and o[1] is Gun and (o[1] as Gun).held() and s[0].t == "belt":  # the gun in your other hand is close to the belt: take what you reach for
+		first = s[1] < o[0] + (0.08 if (o[1] as Gun).mag_n <= 0 else 0.03) and not (o[1] as Gun).is_open or (o[1] as Gun).is_open and o[2] == "shut"
+	if o[1] == null or first:
 		if s.size() and P.take_from(s[0], self):
 			return
 	if o[1]:
@@ -496,6 +523,10 @@ func look_around() -> void:
 		ring.visible = true
 		return
 	if s.size():
+		if is_instance_valid(s[0].item) and s[0].item is Gun:
+			ring.global_position = P.slot_grip(s[0])
+			ring.scale = Vector3.ONE * 0.8
+			ring.visible = true
 		return
 	if not G.opts.pull:
 		return
@@ -537,6 +568,9 @@ func finger_pose(sk: Skeleton3D, dt: float) -> void:
 	elif item and is_instance_valid(item) and part != "insert":
 		curl = clampf(1.0 - minf(item.half.x, minf(item.half.y, item.half.z)) * 7.0, 0.35, 0.95)
 		idx = lerpf(curl * 0.9, 1.0, trig * 0.4)
+	elif reach_k > 0.0:
+		curl = lerpf(curl, 0.72, reach_k)
+		idx = lerpf(idx, 0.2, reach_k)
 	elif limb or npc or climb_on or wheel or door:
 		curl = 0.75
 		idx = 0.75

@@ -93,7 +93,7 @@ func build() -> void:
 	count.double_sided = false
 	count.outline_size = 10
 	count.modulate = Color(0.6, 0.95, 1.0)
-	count.position = Vector3(minf(0.0, D.palm.x) - 0.045, D.muzzle.y + 0.065, 0)
+	count.position = Vector3(minf(0.0, D.palm.x) - 0.04, D.muzzle.y + 0.057, 0)
 	count.rotation = Vector3(0, -PI / 2, 0)
 	count.visible = false
 	count.no_depth_test = false
@@ -123,9 +123,9 @@ func outfit() -> void:
 	fit = {} if stock else G.save.fit.get(id, {})
 	dress(self, parts, id, fit)
 	if fit.get("light", "") != "" and D.has("light"):
-		lamp = D.light + Vector3(0.04, -0.016, 0)
+		lamp = D.light + Vector3(0.034, -0.014, 0)
 	if fit.get("tip", "") != "" and D.has("tip"):
-		tip_x = 0.150 if D.tip == "SuppP" else 0.190
+		tip_x = 0.129 if D.tip == "SuppP" else 0.163
 static func dress(root: Node3D, pt: Dictionary, g: String, f: Dictionary) -> void:
 	var GD: Dictionary = Data.GUNS[g]
 	var add := func(n: String, at: Vector3, on: Node3D, k := 1.0):
@@ -139,7 +139,7 @@ static func dress(root: Node3D, pt: Dictionary, g: String, f: Dictionary) -> voi
 				var m := ShaderMaterial.new()
 				m.shader = Mats.shader("sight")
 				m.set_shader_parameter("ring", 1.0 if n == "Holo" else 0.0)
-				m.set_shader_parameter("drop", (at.y + 0.03 * k - GD.muzzle.y) / 18.0)
+				m.set_shader_parameter("drop", (at.y + 0.026 * k - GD.muzzle.y) / 18.0)
 				mi.set_surface_override_material(i, m)
 	var st: String = f.get("sight", "")
 	if GD.has("sight") and st != "":
@@ -147,7 +147,7 @@ static func dress(root: Node3D, pt: Dictionary, g: String, f: Dictionary) -> voi
 	elif GD.has("iron"):
 		add.call("Iron", GD.iron, root)
 	if GD.has("tip") and f.get("tip", "") != "":
-		add.call(GD.tip, GD.muzzle - Vector3(0.018, 0, 0), root)
+		add.call(GD.tip, GD.muzzle - Vector3(0.0155, 0, 0), root)
 	if GD.has("under") and f.get("under", "") != "":
 		add.call(f.under, GD.under, root)
 	if GD.has("light") and f.get("light", "") != "":
@@ -200,8 +200,8 @@ func offer(p: Transform3D, hand) -> Array:
 			L.append([dd * 0.95 + (0.0 if l.y > D.bolt_at.y - 0.03 else 0.05), "slide", Transform3D(gb.inverse(), sp)])
 		if mag_n >= 0 and meta.has("mag") and id != "Taser" and ins == null:
 			# only the low end of the magazine: anywhere else you mean the gun itself
-			var lo := mag_home - vv(meta.dir) * (0.052 if id == "Handgun" else 0.045)
-			var up := mag_home + vv(meta.dir) * (-0.04 if id == "Handgun" else 0.0)
+			var lo := mag_home - vv(meta.dir) * (0.046 if id == "Handgun" else 0.038)
+			var up := mag_home + vv(meta.dir) * (-0.035 if id == "Handgun" else 0.0)
 			var q := Geometry3D.get_closest_point_to_segment(l, lo, up)
 			L.append([l.distance_to(q) + (0.025 if id == "Handgun" else 0.012) + (0.0 if l.y < lo.y + 0.03 else 0.05), "mag", Transform3D(gb.inverse(), q)])
 		if is_open:
@@ -212,7 +212,7 @@ func offer(p: Transform3D, hand) -> Array:
 			var r: Vector2 = D.run
 			fore.x = clampf(l.x, r.x - slide * slide_len, r.y - slide * slide_len)
 			if fit.get("under", "") != "" and D.has("under"):
-				var u: Vector3 = D.under - Vector3(0, 0.05, 0)
+				var u: Vector3 = D.under - Vector3(0, 0.043, 0)
 				if l.distance_to(u) < l.distance_to(fore) + 0.03:
 					fore = u
 		L.append([l.distance_to(fore) * (0.62 if long else 0.75), "fore", Transform3D(gb.inverse(), fore)])
@@ -679,7 +679,7 @@ func look_for_ammo() -> void:
 						G.game.event("loaded")
 					return
 		elif m.kind == "loader" and id == "Revolver" and is_open:
-			var c: Vector3 = to_global(parts.cyl.transform * Vector3(-0.03, 0.02, 0))
+			var c: Vector3 = to_global(parts.cyl.transform * Vector3(-0.026, 0.017, 0))
 			if c.distance_to(m.global_position) < 0.10:
 				for i in ch.size():
 					ch[i] = 1

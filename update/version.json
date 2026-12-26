@@ -1,8 +1,14 @@
 {
- "version": "3.0",
- "build": 4,
+ "version": "3.1",
+ "build": 5,
  "base": 4,
- "notes": "First version that updates itself.",
- "parts": [],
+ "notes": "Smaller guns, better grips and guns that sit in their holsters.",
+ "parts": [
+  {
+   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b5/patch.pck",
+   "sha256": "4183e6cc80012651b4b449ad0460680f04eeb1393bf67fcc56925deb53075f0e",
+   "size": 12919144
+  }
+ ],
  "apk": "https://gofile.io/d/Y5hxJ6ng"
 }

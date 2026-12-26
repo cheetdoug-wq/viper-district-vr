@@ -159,11 +159,30 @@ func slot_pos(s: Dictionary) -> Vector3:
 	if car:
 		return eye() + t.basis * Vector3(a.x, (a.y - 1.0) * 1.62, a.z)
 	return t.origin + t.basis * Vector3(a.x, a.y * H, a.z)
+# the holsters on the belt you can see: right hip, and the open carrier on the left. Muzzle down, sights forward, grip to the rear.
+const IN_BELT := [Vector3(-0.2084, 1.02, -0.011), Vector3(0.1964, 1.062, -0.026)]
+func belt_xf(s: Dictionary) -> Transform3D:
+	var b: int = Body.ids.Hips
+	var t: Transform3D = body.skel.global_transform * body.skel.get_bone_global_pose(b) * (Body.rest.Hips as Transform3D).affine_inverse()
+	t *= Transform3D(Basis(Vector3(0, -0.995, 0.0995), Vector3(0, 0.0995, 0.995), Vector3(-1, 0, 0)), IN_BELT[0 if s.at.x > 0 else 1])
+	return t.orthonormalized()
+# where a hand meets what hangs there: the grip you see
+func slot_grip(s: Dictionary) -> Vector3:
+	var it = s.item
+	var gun: bool = is_instance_valid(it) and it is Gun and (it as Gun).is_inside_tree()
+	if s.t == "hip" and not car and not gun:
+		return belt_xf(s) * (Data.GUNS.Handgun.palm as Vector3)
+	if gun:
+		return (it as Gun).global_transform * ((it as Gun).D.palm as Vector3)
+	return slot_pos(s)
+# the grip itself or the spot you calibrated, whichever is nearer
+func slot_dist(s: Dictionary, p: Vector3) -> float:
+	return minf(slot_pos(s).distance_to(p), slot_grip(s).distance_to(p))
 func slot_at(p: Vector3) -> Array:
 	var best := []
 	var bd := 0.185
 	for s in slots:
-		var d := slot_pos(s).distance_to(p) * (0.85 if s.t == "back" else 1.0)
+		var d := slot_dist(s, p) * (0.85 if s.t == "back" else 1.0)
 		if d < bd and (s.item or s.t == "belt"):
 			bd = d
 			best = [s, d]
@@ -177,8 +196,9 @@ func take_from(s: Dictionary, h: Hand) -> bool:
 		it.visible = true
 		it.collision_layer = 128 if it.big else 2
 		it.collision_mask = it.get_meta("mask", 1 | 2 | 32 | 64 | 128)
-		it.global_transform = h.palm_goal() * it.offer(h.palm_goal(), h)[2].affine_inverse()
-		h.take(it)
+		if car or not (it is Gun) or slot_grip({"t": s.t, "at": s.at, "i": s.i, "item": it}).distance_to(h.palm_goal().origin) > 0.3:
+			it.global_transform = h.palm_goal() * it.offer(h.palm_goal(), h)[2].affine_inverse()
+		h.take(it)  # a gun slides out of the holster into the hand
 		G.play("holster", h.palm_goal().origin, 0.7)
 		G.game.event("drew")
 		return true
@@ -210,8 +230,10 @@ func take_from(s: Dictionary, h: Hand) -> bool:
 	return true
 func try_holster(it: Item, h: Hand) -> void:
 	var p := h.palm_goal().origin
-	for s in slots:
-		if slot_pos(s).distance_to(p) > (0.24 if s.t == "back" else 0.20):
+	var near := slots.duplicate()
+	near.sort_custom(func(a, b): return slot_dist(a, p) < slot_dist(b, p))
+	for s in near:
+		if slot_dist(s, p) > (0.24 if s.t == "back" else 0.20):
 			continue
 		if s.t == "belt":
 			if it.kind in ["mag", "shell", "loader"] and it.rounds > 0:
@@ -291,7 +313,7 @@ func recall(it: Item, k: int) -> bool:
 	it.angular_velocity = Vector3.ZERO
 	stow(it, to)
 	place_slots()
-	G.play("holster", slot_pos(to), 0.6, 1.1)
+	G.play("holster", slot_grip(to), 0.6, 1.1)
 	G.game.hint("back", "Dropped weapons snap back to their holster after a moment.")
 	return true
 # messy work: blood on the gloves and whatever they hold
@@ -548,8 +570,12 @@ func place_slots() -> void:
 		var gb := Basis(Vector3(0, 0, -1), Vector3.UP, Vector3.RIGHT)
 		match s.t:
 			"hip":
-				r = t.basis * Basis(Vector3.RIGHT, -1.35) * gb
-				p += t.basis * Vector3(0, -0.02, 0)
+				if car:
+					r = t.basis * Basis(Vector3.RIGHT, -1.35) * gb
+				else:
+					var bx := belt_xf(s)
+					r = bx.basis
+					p = bx.origin
 			"back":
 				r = t.basis * Basis(Vector3(0, 0, 1), signf(s.at.x) * -0.45) * Basis(Vector3.RIGHT, -1.45) * Basis(Vector3.UP, PI) * gb
 				p += t.basis * Vector3(0, -0.10, 0.03)
@@ -557,6 +583,8 @@ func place_slots() -> void:
 				r = t.basis
 		if it.kind == "melee" and s.t == "hip":
 			r = t.basis * Basis(Vector3.RIGHT, -1.4) * gb
+			if not car:
+				p = belt_xf(s) * Vector3(-0.03, 0, 0)
 		if it.kind == "melee" and s.t == "back" and it.id != "Baton":
 			r = t.basis * Basis(Vector3(0, 0, 1), 0.3 + PI)
 			p.y += 0.15
@@ -593,6 +621,7 @@ func _process(dt: float) -> void:
 		if drop > 0.12:
 			legs(drop)
 	learn_height(dt)
+	place_slots()  # the belt has moved with the body
 	for h in [L, R]:
 		arm(h)
 		h.finger_pose(body.skel, dt)

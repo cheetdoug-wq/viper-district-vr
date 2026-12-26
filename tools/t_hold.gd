@@ -24,7 +24,7 @@ func _ready() -> void:
 		var D: Dictionary = Data.GUNS[g]
 		var fp: Vector3 = it.global_transform * (D.fore if D.has("fore") else D.palm)
 		if D.has("under") and it.fit.get("under", "") != "":
-			fp = it.global_transform * (D.under - Vector3(0, 0.05, 0))
+			fp = it.global_transform * (D.under - Vector3(0, 0.043, 0))
 		put(B, Transform3D(Basis.looking_at(fwd(), Vector3.UP), fp))
 		await wait(6)
 		B.squeeze = 1.0
