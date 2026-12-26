@@ -12,3 +12,11 @@ tasks.configureEach { t ->
         }
     }
 }
+
+// VIPER_STORE=1 in the environment builds the Meta ownership check in (Store preset)
+if (System.getenv("VIPER_STORE") == "1") {
+    android.sourceSets.main.java.srcDirs += file("../../tools/store")
+    dependencies {
+        implementation "com.meta.horizon.platform.ovr:android-platform-sdk:77.0.1"
+    }
+}

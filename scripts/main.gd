@@ -106,6 +106,7 @@ func _ready() -> void:
 	add_child(updater)
 	if Updater.store():  # what the store allows
 		G.opts.gore = mini(int(G.opts.gore), 1)
+		add_child(load("res://scripts/owner.gd").new())  # by path: a new class name would break updates for 3.0
 	snap = G.save.load if G.save.load.size() else [[0, "gun", "Handgun"], [1, "gun", "Taser"], [2, "gun", "Smg"], [3, "melee", "Baton"], [4, "nade", "Flashbang"], [5, "nade", "FragGrenade"]]
 	intro = G.save.first
 	await to_hub()

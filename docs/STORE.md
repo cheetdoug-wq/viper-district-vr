@@ -41,6 +41,6 @@ Copy the build to the Production channel, fill in every step until all have a gr
 
 - **Names and logos.** Keep real police badges, car brands and gun brands out of the page and the pictures.
 - **Credits.** The CC BY models need their makers named. They are, under Settings > Credits. Keep that page.
-- **Entitlement check.** Meta wants the game to check within 10 seconds that the player owns it. That needs the Meta Platform SDK plugin and your app ID, so it can only go in once the app exists in the dashboard. This is the one coding job left for the store.
+- **Entitlement check.** Done: `scripts/owner.gd` and `tools/store/` ask Meta whether the player owns the game (app ID 1564658256729923). It is only built in when `VIPER_STORE=1` is set while exporting the `Store` preset. The Store build closes itself when it was not installed through Meta, so test it through the Alpha channel.
 
 Official pages: [store requirements](https://developers.meta.com/vr/resources/publish-quest-req/), [release channels](https://developers.meta.com/vr/resources/publish-release-channels/), [submitting](https://developers.meta.com/vr/resources/publish-submit/), [content rules](https://developers.meta.com/vr/policy/content-guidelines/).
