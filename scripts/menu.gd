@@ -344,6 +344,7 @@ func p_settings() -> void:
 			opt("Pull things from a distance", "pull", X, s)
 			opt("Skip racking the slide", "easy_reload", L, s * 2)
 			opt("Show my body", "body", X, s * 2)
+			pick("Ammo on your belt", "pouch", [0, 1], ["Behind", "In front"], L, s * 3)
 		"Gameplay":
 			pick("Gore", "gore", [0, 1, 2] if not Updater.mild() else [0, 1], ["Off", "Blood", "Full"] if not Updater.mild() else ["Off", "On"], L, 0)
 			opt("Unlock every gun", "unlock", X, 0, func(): G.game.restock())

@@ -10,6 +10,12 @@ Breach locked doors, shout suspects down, watch for the ones who fake it, cuff t
 
 26 missions and random raids across 14 maps, 17 guns you load by hand, a sandbox, and a precinct to walk around in.
 
+## New in 4.1.1
+
+- **Air One comes back for you:** every helicopter raid ends with a pickup. Walk to the open door, guns and all, and you're in. Your team climbs in too.
+- **Smoother:** no more freezes when the rope drops or people turn up, less to draw while you fly, and the game asks the headset for full speed.
+- **Ammo behind you:** magazines and shells sit at the back of your belt, and your hand buzzes when it finds them. Settings > Hands puts them back in front.
+
 ## New in 4.1
 
 - **Magazines:** your hand really closes round the magazine, and it goes in where the slot is.

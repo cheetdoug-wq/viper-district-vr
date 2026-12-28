@@ -52,7 +52,7 @@ var intro := false
 var again: Array = []
 
 # g.gd cannot change through an update, so settings and save rules newer than 3.0 are handled here
-const NEW_OPTS := {"sharp": 1.0, "edge": 2}
+const NEW_OPTS := {"sharp": 1.0, "edge": 2, "pouch": 0}
 func settle() -> void:
 	var j = JSON.parse_string(FileAccess.get_file_as_string(G.path)) if FileAccess.file_exists(G.path) else null
 	var was: Dictionary = j if j is Dictionary else {}
@@ -142,8 +142,33 @@ func graphics(first := false) -> void:
 		return
 	if first and absf(o.render_target_size_multiplier - float(G.opts.sharp)) > 0.001:
 		o.render_target_size_multiplier = G.opts.sharp
-	if o.foveation_level != int(G.opts.edge):
-		o.foveation_level = int(G.opts.edge)
+	var e := maxi(int(G.opts.edge), 3 if strain > 0 or eco > 0 and int(G.opts.edge) > 0 else 0)
+	if o.foveation_level != e:
+		o.foveation_level = e
+# ---- keeping it smooth. 1 while you fly, more when the headset can't keep up
+var eco := 0
+var strain := 0
+var behind := 0
+var eco_t := 0.0
+func tick_eco(rt: float) -> void:
+	eco_t += rt
+	if eco_t > 1.0:
+		eco_t = 0.0
+		if xr and xr.is_initialized() and mode in ["play", "free", "hub"] and not paused:
+			behind = behind + 1 if Engine.get_frames_per_second() < G.rate * 0.9 else maxi(0, behind - 1)
+			if behind >= 3 and strain < 2:
+				strain += 1
+				behind = 0
+	var P: Player = G.player
+	var e := maxi(strain, int(P.car is Heli or P.line != null))
+	if e == eco:
+		return
+	eco = e
+	graphics()
+	get_viewport().mesh_lod_threshold = [1.0, 2.0, 3.5][eco]
+	for b in G.world.bits:
+		if is_instance_valid(b):
+			b.visibility_range_end = [42.0, 32.0, 24.0][eco]
 func start_xr() -> void:
 	xr = XRServer.find_interface("OpenXR")
 	if xr and xr.is_initialized():
@@ -151,10 +176,22 @@ func start_xr() -> void:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		var o := xr as OpenXRInterface
 		graphics(true)
-		o.session_begun.connect(func(): var r: float = o.get_display_refresh_rate(); if r >= 60: G.rate = r; Engine.physics_ticks_per_second = int(round(r)))
+		o.session_begun.connect(clocks)
 		o.pose_recentered.connect(func(): G.player.recentre())
 		o.session_visible.connect(func(): paused = true)
 		o.session_focussed.connect(func(): paused = menu != null)
+# ask for the full speed of the chips, and for a picture rate the game can hold
+func clocks() -> void:
+	var o := xr as OpenXRInterface
+	o.set_cpu_level(OpenXRInterface.PERF_SETTINGS_LEVEL_SUSTAINED_HIGH)
+	o.set_gpu_level(OpenXRInterface.PERF_SETTINGS_LEVEL_SUSTAINED_HIGH)
+	var r: float = o.get_display_refresh_rate()
+	if r > 73.0 and o.get_available_display_refresh_rates().any(func(q): return absf(float(q) - 72.0) < 0.6):
+		o.set_display_refresh_rate(72.0)
+		r = 72.0
+	if r >= 60:
+		G.rate = r
+		Engine.physics_ticks_per_second = int(round(r))
 func _notification(w: int) -> void:
 	if w in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_GO_BACK_REQUEST]:
 		remember()
@@ -261,6 +298,12 @@ func load_place(n: String, m: String) -> void:
 	P.line = null
 	escorts = []
 	decks = []
+	queue.clear()
+	shelf.clear()
+	NPC.deck = {}
+	strain = 0
+	behind = -3
+	evac_at = Vector3.INF
 	unit = null
 	pit_i = 0
 	pit_wait = 0.0
@@ -357,6 +400,49 @@ func free_roam(n: String) -> void:
 		return
 	await load_place(n, "free")
 	G.player.endless = true
+# everybody and everything that can turn up later is fetched now, behind the black: loading a face mid-fight freezes the picture
+var shelf: Array = []
+func stock() -> void:
+	var ks: Dictionary = M.enemies.duplicate()
+	for k in M.get("stream", {}).get("mix", {}):
+		ks[k] = maxi(2, int(ks.get(k, 0)))
+	for k in M.get("wave", {}).get("enemies", {}):
+		ks[k] = maxi(int(M.wave.enemies[k]), int(ks.get(k, 0)))
+	for k in M.get("air", []) + SQUAD:
+		ks[k] = maxi(1, int(ks.get(k, 0)))
+	var fly: bool = M.goals.any(func(g): return g.t in ["heli", "rope", "evac"])
+	if fly:
+		for k in ["gunman", "thug", "rifleman", "shotgunner"]:
+			ks[k] = maxi(2, int(ks.get(k, 0)))
+		ks["marksman"] = 1
+	if M.goals.any(func(g): return g.t in ["heli", "pit", "chase", "catch"]):
+		ks["driver"] = 2
+	for k in ks:
+		var c: Array = Data.CAST.get(k, Data.CAST.thug).duplicate()
+		c.shuffle()
+		NPC.deck[k] = c.slice(0, clampi(int(ks[k]), 1, 3))
+		for who in NPC.deck[k]:
+			for s in ["_c", "_n", "_h"]:
+				shelf.append(MT.tex("P_" + who + s))
+		var g: String = Data.KINDS[k].gun
+		for p in Gun.PARTS:
+			if g != "" and G.models.guns.has(g + ":" + p):
+				MT.inst(G.mesh(g + ":" + p)).free()
+		await get_tree().process_frame
+	for n in ["MoneyBag", "EvidenceBag"]:
+		MT.inst(G.models.pickups[n].mesh).free()
+	if fly:
+		shelf.append(load("res://scripts/rope.gd"))
+		for s in ["rope", "rope_drop", "rope_grab", "rotor", "thud", "v_pilot_land", "v_pilot_down", "v_pilot_hits", "v_pilot_home", "v_pilot_foot", "v_disp_waves"]:
+			G.stream(s)
+# things that turn up in a bunch arrive one by one
+var queue: Array[Callable] = []
+var queue_t := 0
+func tick_queue() -> void:
+	queue_t += 1
+	if queue_t >= 5 and queue.size():
+		queue_t = 0
+		(queue.pop_front() as Callable).call()
 func start(i: int) -> void:
 	if mode in ["load", "setup"]:
 		return
@@ -367,6 +453,7 @@ func start(i: int) -> void:
 	if not snap.any(func(q): return q[1] == "gun"):
 		snap.append([0, "gun", "Handgun"])
 	await load_place(M.map, "setup")
+	await stock()
 	var P: Player = G.player
 	P.endless = false
 	P.god = false
@@ -567,7 +654,8 @@ func tick_mission(dt: float) -> void:
 		return
 	clock += dt
 	var W = G.world
-	var left := hostiles().size()
+	tick_queue()
+	var left := hostiles().size() + queue.size()
 	if M.has("wave") and not waved and clock > M.wave.at:
 		waved = true
 		reinforce(M.wave.enemies)
@@ -663,11 +751,12 @@ func reinforce(en: Dictionary, quiet := false) -> void:
 		sp = [W.far_spot(G.player.feet(), G.player.feet())]
 	for k in en:
 		for j in int(en[k]):
-			var n: NPC = W.spawn_npc(k, W.near_spot(sp.pick_random(), 1.0))
-			n.state = "fight"
-			n.last = G.player.feet()
-			n.see = 0.5
-			n.go(n.last, 2.8)
+			queue.append(func():
+				var n: NPC = W.spawn_npc(k, W.near_spot(sp.pick_random(), 1.0))
+				n.state = "fight"
+				n.last = G.player.feet()
+				n.see = 0.5
+				n.go(n.last, 2.8))
 # where to go next: a soft light column over the closest objective
 func mark() -> void:
 	var best := Vector3.INF
@@ -702,7 +791,7 @@ func mark() -> void:
 					if c.police and not c.dead and c.driver == null:
 						L.append(c.global_position)
 		elif g.t == "evac" and heli_ok() and heli.evac:
-			L.append(heli.pad)
+			L.append(heli.door_spot() if heli.state == "down" else heli.pad)
 		elif g.t == "pursue" and chase and goals.all(func(q): return q.done or not q.t in ["heli", "escort"]):
 			if G.player.car is Car:
 				L.append(chase.global_position)
@@ -1053,29 +1142,35 @@ func tick_evac(g: Dictionary) -> void:
 	if heli_ok() and heli.evac:
 		return
 	if heli_ok() and heli.rider != null:
-		if heli.pos.y > (M.evac as Vector3).y + 11.0:
+		if heli.pos.y > evac_at.y + 11.0:
 			g.done = true
 			G.ui("ui_ok")
 		return
-	if heli_ok() and not heli.has_meta("home"):
-		heli.queue_free()
-	heli = Heli.new().setup()
-	G.world.add_child(heli)
-	var p: Vector3 = M.evac
-	heli.pos = p + Vector3(70, 30, 60)
-	heli.yaw = atan2(60.0, -70.0)
-	heli.global_transform = Transform3D(Basis(Vector3.UP, heli.yaw), heli.pos)
-	heli.evac = true
-	heli.set_meta("home", true)
-	heli.bring_down(p)
+	if not heli_ok():
+		heli = Heli.new().setup()
+		G.world.add_child(heli)
+		heli.park()
+	elif heli.state == "hover":  # still letting somebody down
+		return
+	evac_at = M.evac if M.has("evac") else evac_spot()
+	heli.pick_up(evac_at)
 	G.say("v_pilot_down", true)
 	toast("Air One is coming in for you. Get to the light.")
+var evac_at := Vector3.INF
+func needs_heli() -> bool:
+	return mode == "play" and not over and goals.any(func(g): return g.t == "evac" and not g.done)
+# the nearest spot with room for the rotor
+func evac_spot() -> Vector3:
+	var me: Vector3 = G.player.feet()
+	var best := Vector3.INF
+	for p in G.world.data.get("pads", []):
+		var q := Vector3(p[0], p[1], p[2])
+		if q.distance_to(me) > 7.0 and (best == Vector3.INF or q.distance_to(me) < best.distance_to(me)):
+			best = q
+	return best if best != Vector3.INF else open_sky(me, 55.0, true)
 func aboard() -> void:
 	toast("You're aboard. Hold on!")
-	for n in G.world.people:
-		if n.team == "cop" and n.alive and n.visible_d < 12.0:
-			n.radio("moving", 3.0)
-			break
+	heli.load_mates()
 const LOOP := [Vector3(48, 0, 27), Vector3(56, 0, 38), Vector3(56, 0, 88), Vector3(48, 0, 98), Vector3(0, 0, 98), Vector3(-48, 0, 98), Vector3(-56, 0, 88), Vector3(-54.5, 0, 62), Vector3(-56, 0, 38), Vector3(-48, 0, 27), Vector3(0, 0, 26.5)]
 func car_down(c: Car, _who) -> void:
 	if c in escorts:
@@ -1228,7 +1323,7 @@ func tick_heli(g: Dictionary, dt: float) -> bool:
 func heli_landed() -> void:
 	G.say("v_pilot_land", true)
 	if heli.evac:
-		toast("Air One is down. Get in!")
+		toast("Air One is down. Walk up to the open door.")
 		if M.has("stream") or M.has("wave"):
 			reinforce({"gunman": 2, "thug": 1}, true)
 		return
@@ -1261,27 +1356,29 @@ func truck_down(c: Car) -> void:
 	suspect.go(W.near_spot(sp[0], 1.0), suspect.K.speed)
 	# friends waiting where they run to
 	for i in 3:
-		W.spawn_npc(["thug", "gunman", "shotgunner"][i], W.near_spot(sp[(i + 1) % sp.size()], 1.5), randf() * TAU)
+		queue.append(func(): W.spawn_npc(["thug", "gunman", "shotgunner"][i], W.near_spot(sp[(i + 1) % sp.size()], 1.5), randf() * TAU))
 
 # the truck is stopped: the closest open bit of road for the rope, bags spilled round the bed
 func street_drop(c: Car) -> void:
 	G.say("v_pilot_hits", true)
 	toast("Truck's stopped. Get ready to rope down.")
 	var W = G.world
-	drop_at = open_sky(c.global_position, 34.0)
+	var at := c.global_position
+	drop_at = open_sky(at, 34.0)
 	for i in 3:
 		var it: Item = W.spawn_pick("MoneyBag", W.near_spot(c.to_global(Vector3(-3.4, 0, -1.6 + i * 1.6)), 1.6))
 		it.goal = true
 	for i in 4:
-		var n: NPC = W.spawn_npc(["gunman", "thug", "rifleman", "shotgunner"][i], W.near_spot(c.global_position + Vector3(cos(i * 1.6) * 6.0, 0, sin(i * 1.6) * 6.0), 2.0), randf() * TAU)
-		n.state = "alert"
+		queue.append(func():
+			var n: NPC = W.spawn_npc(["gunman", "thug", "rifleman", "shotgunner"][i], W.near_spot(at + Vector3(cos(i * 1.6) * 6.0, 0, sin(i * 1.6) * 6.0), 2.0), randf() * TAU)
+			n.state = "alert")
 	fly_drop()
 # room for the rotor above and somewhere to stand below
-func open_sky(p: Vector3, far: float) -> Vector3:
+func open_sky(p: Vector3, far: float, land := false) -> Vector3:
 	var W = G.world
 	var best := p
 	var bs := -1e9
-	for i in 70:
+	for i in 160 if land else 70:
 		var a := randf() * TAU
 		var r := lerpf(7.0, far, sqrt(randf()))
 		var c: int = W.cell(p + Vector3(cos(a) * r, 0, sin(a) * r), p.y, 1.2)
@@ -1291,9 +1388,10 @@ func open_sky(p: Vector3, far: float) -> Vector3:
 		if not W.ray(q + Vector3.UP * 0.6, q + Vector3.UP * 40.0, 1).is_empty():
 			continue
 		var gap := 11.0
-		for k in 10:
-			var o := q + Vector3.UP * (11.0 if k % 2 else 8.0)
-			var h: Dictionary = W.ray(o, o + Vector3(cos(k * 0.628), 0, sin(k * 0.628)) * 11.0, 1)
+		for k in 24 if land else 10:  # to land it needs the room all the way down
+			var o: Vector3 = q + Vector3.UP * ([1.2, 3.8, 8.0][k % 3] if land else 11.0 if k % 2 else 8.0)
+			var w: float = k * (TAU / 24.0 if land else 0.628)
+			var h: Dictionary = W.ray(o, o + Vector3(cos(w), 0, sin(w)) * 11.0, 1)
 			if h:
 				gap = minf(gap, o.distance_to(h.position))
 		var sc := minf(gap, 9.0) * 6.0 - r * 0.5
@@ -1572,7 +1670,7 @@ func tick_tour(dt: float) -> void:
 			if not G.voice.playing:
 				tour = 6
 				G.say("v_coach_reload", true)
-				toast("A drops the mag. Grab a new one off the front of your belt, push it in, pull the slide back.")
+				toast("A drops the mag. Grab a new one from " + G.player.ammo_at() + ", push it in, pull the slide back.")
 				tour_t = 1e9
 		7:
 			if not G.voice.playing:
@@ -1892,6 +1990,7 @@ func _process(dt: float) -> void:
 	if P == null:
 		return
 	var rt := dt / G.slow
+	tick_eco(rt)
 	tick_laser()
 	tick_twin()
 	tick_piece(dt)

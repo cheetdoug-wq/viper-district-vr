@@ -104,5 +104,5 @@ func _ready() -> void:
 	await secs(0.5)
 	s.cuff()
 	await secs(1.0)
-	ok(game.over, "mission over, goals %s" % [game.goals.map(func(q): return q.done)])
+	ok(game.goals.all(func(q): return q.done or q.t == "evac") and game.heli.evac, "only the ride home is left, goals %s" % [game.goals.map(func(q): return q.done)])
 	done()

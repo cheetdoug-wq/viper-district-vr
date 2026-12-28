@@ -149,8 +149,9 @@ func setup(k: String, at: Vector3, y: float) -> NPC:
 	return self
 # nobody should meet the same face twice in a row
 static var used: Array = []
+static var deck := {}  # the faces this mission has loaded, by kind
 static func dress(k: String) -> Dictionary:
-	var c: Array = Data.CAST.get(k, Data.CAST.thug)
+	var c: Array = deck.get(k, Data.CAST.get(k, Data.CAST.thug))
 	if k == "civ" and G.world:
 		c = Data.LOCALS.get(G.world.name_, c)
 	var free := c.filter(func(w): return not w in used)
@@ -292,9 +293,16 @@ func pick_anim() -> void:
 				body.play(c + ("_aimF" if absf(fd) >= absf(sd) and fd > 0 else "_aimB" if absf(fd) >= absf(sd) else "_aimL" if sd > 0 else "_aimR"))
 			else:
 				body.play(c + ("_run" if v > 2.6 else "_walk"))
+var owed := 0.0
 func _physics_process(dt: float) -> void:
 	if gone:
 		return
+	if visible_d > 22.0 and alive and not body.ragged and on_rope == null and ride == null and lit <= 0.0 and body.spurts.is_empty() and state != "held":
+		owed += dt  # far off nobody sees them think less often
+		if (Engine.get_physics_frames() + get_index()) % ((2 if visible_d < 40.0 else 3) + int(G.game.eco > 1)) != 0:
+			return
+		dt = owed
+	owed = 0.0
 	t += dt
 	say_t -= dt
 	dragged = maxf(0, dragged - dt)

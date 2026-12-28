@@ -364,7 +364,7 @@ func released(h) -> void:
 		hands[0].part = "fore"
 func hint() -> void:
 	if revolving():
-		G.game.hint("rev", "B opens it. Bring shells or a speedloader off your belt, then B or a flick to shut it.")
+		G.game.hint("rev", "B opens it. Bring shells or a speedloader from %s, then B or a flick to shut it." % G.player.ammo_at())
 	elif manual:
 		G.game.hint("bolt", "After each shot grab the bolt handle, pull it back and push it home. Put your eye to the scope.")
 	elif tube and not pumped:
@@ -372,7 +372,7 @@ func hint() -> void:
 	elif tube:
 		G.game.hint("pump", "Pull the front grip back, then forward, after each shot. Push shells in from below.")
 	elif id != "Taser":
-		G.game.hint("reload", "A drops the mag. Fresh one off your belt, slap it in, rack the slide.")
+		G.game.hint("reload", "A drops the mag. Fresh one from %s, slap it in, rack the slide." % G.player.ammo_at())
 
 func target() -> Transform3D:
 	var t: Transform3D
@@ -454,7 +454,7 @@ func dry() -> void:
 	for h in hands:
 		h.buzz(0.3, 0.02)
 	pulled = false
-	G.game.hint("empty", "Pump it." if pumped and mag_n > 0 else "Work the bolt." if manual and mag_n > 0 else "Empty. Shells are on your belt: push them in from below." if tube else "Empty. A drops the mag, grab a fresh one off your belt." if not revolving() else "Empty. B opens it.")
+	G.game.hint("empty", "Pump it." if pumped and mag_n > 0 else "Work the bolt." if manual and mag_n > 0 else "Empty. Shells are %s: push them in from below." % G.player.ammo_at() if tube else "Empty. A drops the mag, grab a fresh one from %s." % G.player.ammo_at() if not revolving() else "Empty. B opens it.")
 func muzzle() -> Vector3:
 	return global_transform * ((D.muzzle as Vector3) + Vector3(tip_x, 0, 0))
 func shoot() -> void:
@@ -578,7 +578,7 @@ func button(h, which: int) -> void:
 		if id == "Taser":
 			mag_n = -1
 			if not chamber:
-				G.game.toast("Fresh cartridge: grab one off your belt")
+				G.game.toast("Fresh cartridge: grab one from %s" % G.player.ammo_at())
 		elif mag_n >= 0:
 			take_mag()
 			G.play("mago_" + feel(), global_position, 1.0)

@@ -230,6 +230,7 @@ func read() -> void:
 		btn = {"a": c.is_button_pressed("ax_button"), "b": c.is_button_pressed("by_button"), "stick": c.is_button_pressed("primary_click"), "menu": c.is_button_pressed("menu_button")}
 	prev = btn.duplicate()
 
+var at_ammo := false
 func tick(dt: float) -> void:
 	var g := palm_goal()
 	hist.append([P.origin.global_transform.affine_inverse() * g.origin, g.basis.get_rotation_quaternion(), G.now / G.slow])
@@ -238,6 +239,12 @@ func tick(dt: float) -> void:
 	for i in hist.size():
 		if i == 0:
 			pass
+	if not closed and empty() and P.alive:  # a nudge when your hand is on the ammo you can't see
+		var sl := P.slot_at(g.origin)
+		var on_ammo: bool = sl.size() > 0 and sl[0].t == "belt"
+		if on_ammo and not at_ammo:
+			buzz(0.35, 0.03)
+		at_ammo = on_ammo
 	var on := squeeze > (0.35 if closed else 0.6)
 	if on and not closed:
 		closed = true

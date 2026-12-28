@@ -54,7 +54,7 @@ func _ready() -> void:
 	await click(m, find(m, "Assault Rifle") if find(m, "Assault Rifle").x > 0 else find(m, Data.GUNS.Rifle.label))
 	ok(G.world.get_children().any(func(q): return q is Gun and q.id == "Rifle" and not q.free_home), "spawns a rifle")
 	await click(m, find(m, "Clear the area"))
-	ok(G.world.people.size() == n0, "clears")
+	ok(G.world.people.all(func(q): return q.dummy), "clears (%d, had %d, %s)" % [G.world.people.size(), n0, G.world.people.map(func(q): return [q.kind, q.dummy])])
 	# settings
 	await click(m, find(m, "Settings"))
 	var b0: bool = G.opts.vignette

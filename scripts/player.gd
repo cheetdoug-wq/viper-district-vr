@@ -107,8 +107,8 @@ func _ready() -> void:
 	for m in body.meshes:
 		m.custom_aabb = AABB(Vector3(-3, -3, -3), Vector3(6, 6, 6))
 		m.lod_bias = 1.0
-	# right hip, left hip, right back, left back, chest left, chest right, belt front left, belt front right
-	for d in [["hip", 0.215, 0.545, 0.0], ["hip", -0.215, 0.545, 0.0], ["back", 0.17, 0.90, 0.13], ["back", -0.17, 0.90, 0.13], ["chest", -0.10, 0.765, -0.13], ["chest", 0.10, 0.765, -0.13], ["belt", -0.115, 0.565, -0.16], ["belt", 0.115, 0.565, -0.16]]:
+	# right hip, left hip, right back, left back, chest left, chest right, ammo at the back of the belt, left and right
+	for d in [["hip", 0.215, 0.545, 0.0], ["hip", -0.215, 0.545, 0.0], ["back", 0.17, 0.90, 0.13], ["back", -0.17, 0.90, 0.13], ["chest", -0.10, 0.765, -0.13], ["chest", 0.10, 0.765, -0.13], ["belt", -0.14, 0.565, 0.16], ["belt", 0.14, 0.565, 0.16]]:
 		slots.append({"i": slots.size(), "t": d[0], "at": Vector3(d[1], d[2], d[3]), "item": null})
 	overlay = MeshInstance3D.new()
 	var q := QuadMesh.new()
@@ -159,6 +159,8 @@ func slot_pos(s: Dictionary) -> Vector3:
 	var a: Vector3 = s.at
 	if s.t in ["hip", "belt"]:  # where your own hands hang
 		a.y += float(G.opts.hip) - 0.545
+		if s.t == "belt" and int(G.opts.get("pouch", 0)) == 1:  # in front, as it used to be
+			a = Vector3(signf(a.x) * 0.115, a.y, -0.16)
 		a.x += signf(a.x) * (float(G.opts.hip_w) - 0.215) * (1.0 if s.t == "hip" else 0.4)
 	if car:
 		return eye() + t.basis * Vector3(a.x, (a.y - 1.0) * 1.62, a.z)
@@ -182,17 +184,20 @@ func slot_grip(s: Dictionary) -> Vector3:
 # the grip itself or the spot you calibrated, whichever is nearer
 func slot_dist(s: Dictionary, p: Vector3) -> float:
 	return minf(slot_pos(s).distance_to(p), slot_grip(s).distance_to(p))
+func ammo_at() -> String:
+	return "behind your hip" if int(G.opts.get("pouch", 0)) == 0 else "the front of your belt"
 func slot_at(p: Vector3) -> Array:
 	var best := []
 	var bd := 0.185
 	for s in slots:
-		var d := slot_dist(s, p) * (0.85 if s.t == "back" else 1.0)
+		var d := slot_dist(s, p) * (0.85 if s.t in ["back", "belt"] else 1.0)
 		if d < bd and (s.item or s.t == "belt"):
 			bd = d
 			best = [s, d]
 	return best
 func take_from(s: Dictionary, h: Hand) -> bool:
-	if s.item and is_instance_valid(s.item):
+	var tucked: bool = s.t == "belt" and s.item and is_instance_valid(s.item) and s.item.id == "BreachCharge" and h.other.item is Gun and (endless or mags.get(h.other.item.id, 0) > 0)  # you want a mag, not the door charge
+	if s.item and is_instance_valid(s.item) and not tucked:
 		var it: Item = s.item
 		s.item = null
 		it.slot = null

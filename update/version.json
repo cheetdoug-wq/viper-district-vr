@@ -1,28 +1,28 @@
 {
- "version": "4.1",
- "build": 9,
+ "version": "4.1.1",
+ "build": 10,
  "base": 4,
- "notes": "Hold the magazine for real, helicopter raids with a rope, seven missions, new cars and PITs, gear and gun parts that do something, more surrenders, slower shooters, new skies.",
+ "notes": "The helicopter comes back for you, much smoother missions, and ammo sits behind you.",
  "parts": [
   {
-   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b9/patch0.pck",
+   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b10/patch0.pck",
    "sha256": "0d6d2edf8b144ccf763be316210b84e1314726ec4d6d5c015e0b0572bba38a36",
    "size": 94111952
   },
   {
-   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b9/patch1.pck",
-   "sha256": "231c12d1e1dbc642684afef8dc74d32819a6c954c4f93b42b92f5ad22a12f957",
-   "size": 88568260
+   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b10/patch1.pck",
+   "sha256": "c295fd93b3fc3768f866270b9ac6b95a3adf36b3cd3b1049c77e55ce3457fa2b",
+   "size": 88568420
   },
   {
-   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b9/patch2.pck",
+   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b10/patch2.pck",
    "sha256": "a9092ad371c935adfcf11861fcc4c82659f2ca606a779f1f0484b9b7360e272d",
    "size": 82797340
   },
   {
-   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b9/patch3.pck",
-   "sha256": "6af555063bef234b8ad66735683222f141bb83cc1f2d9996e08017bb842e4cb6",
-   "size": 34470720
+   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b10/patch3.pck",
+   "sha256": "b916d5cee20a4aa2b2cc4e4576fe8b01a59f7980aa1f8381935892c49b3425f6",
+   "size": 34476896
   }
  ],
  "apk": "https://github.com/cheetdoug-wq/viper-district-vr/raw/main/ViperDistrictVR.apk",

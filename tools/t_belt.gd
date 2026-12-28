@@ -86,4 +86,17 @@ func _ready() -> void:
 	P.cam.position.y -= 0.5
 	await wait(40)
 	ok(P.belt_xf(P.slots[1]).origin.y < y0 - 0.2 and P.slots[1].item.global_position.distance_to(P.belt_xf(P.slots[1]).origin) < 0.03, "belt follows when you crouch: %.2f lower" % (y0 - P.belt_xf(P.slots[0]).origin.y))
+	# a door charge tucked in the pouch behind you: with a gun in the other hand you still get a mag
+	P.L.item = null
+	var bs: Dictionary = P.slots[6]
+	if is_instance_valid(bs.item):
+		bs.item.queue_free()
+	var bc := Item.make("nade", "BreachCharge")
+	G.world.add_child(bc)
+	P.stow(bc, bs)
+	if P.R.item is Gun:
+		P.take_from(bs, P.L)
+		ok(P.L.item != null and P.L.item != bc, "a mag, not the door charge")
+	else:
+		ok(false, "no gun in the right hand")
 	done()

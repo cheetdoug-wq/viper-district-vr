@@ -77,6 +77,7 @@ func load_map(n: String) -> void:
 		sky_m.set_shader_parameter("land", bk[4] if bk.size() > 4 else Vector3.ONE)
 	sky_m.set_shader_parameter("moon", M.sun)
 	sky_m.set_shader_parameter("moon_c", M.sun_c)
+	bits.clear()
 	statics = Node3D.new()
 	add_child(statics)
 	for m in data.static:
@@ -85,6 +86,7 @@ func load_map(n: String) -> void:
 		var pi := MT.inst(m, false)
 		statics.add_child(pi)
 		pi.visibility_range_end = 42.0
+		bits.append(pi)
 		pi.lod_bias = 0.6
 	load_vis(n)
 	var sb := StaticBody3D.new()
@@ -198,6 +200,7 @@ func spawn_npc(k: String, at: Vector3, y := 0.0) -> NPC:
 	n.setup(k, at, y)
 	people.append(n)
 	return n
+var bits: Array = []  # small things nobody misses from far away
 func remove_npc(n: NPC) -> void:
 	people.erase(n)
 	n.gone = true
@@ -486,7 +489,8 @@ func cull() -> void:
 	if vis_t % 9 == 0:
 		for it in get_children():
 			if it is Item and it.kind == "prop":
-				it.visible = it.held() or can_see(at, block(Vector3(it.global_position.x, it.global_position.y - it.half.y, it.global_position.z)))
+				var small: float = maxf(it.half.x, maxf(it.half.y, it.half.z))
+				it.visible = it.held() or it.global_position.distance_to(e) < clampf(small * 90.0, 18.0, 400.0) * [1.0, 0.75, 0.55][G.game.eco] and can_see(at, block(Vector3(it.global_position.x, it.global_position.y - it.half.y, it.global_position.z)))
 func _physics_process(_dt: float) -> void:
 	tick_n += 1
 	if G.player == null:
