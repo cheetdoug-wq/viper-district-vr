@@ -1,5 +1,6 @@
 extends Node3D
 const MT := preload("res://scripts/paint.gd")
+const Gear := preload("res://scripts/gear.gd")
 # The game itself: yard, missions, sandbox, objectives, menus, wrist display, saving.
 var mode := "boot"  # hub play free load
 var mission := -1
@@ -257,6 +258,13 @@ func load_place(n: String, m: String) -> void:
 	if P.car:
 		P.car.driver = null
 		P.car = null
+	P.line = null
+	escorts = []
+	decks = []
+	unit = null
+	pit_i = 0
+	pit_wait = 0.0
+	drop_at = Vector3.INF
 	bombs = []
 	again = []
 	chase = null
@@ -378,6 +386,8 @@ func start(i: int) -> void:
 	for g in M.goals:
 		goals.append({"t": g.t, "n": g.get("n", 1), "have": 0, "time": g.get("time", 0.0), "kind": g.get("kind", ""), "label": g.get("label", ""), "item": g.get("item", ""), "done": false})
 	var W = G.world
+	if M.has("rope"):
+		W.spawn_at = M.rope.at  # everybody else starts far from where you come down
 	var spots: Array = W.data.spawn.criminal.duplicate()
 	spots.sort_custom(func(a, b): return Vector3(a[0], a[1], a[2]).distance_to(W.spawn_at) > Vector3(b[0], b[1], b[2]).distance_to(W.spawn_at))
 	var used := 0
@@ -410,8 +420,13 @@ func start(i: int) -> void:
 			start_chase()
 		elif g.t == "heli":
 			start_heli()
-	if M.map != "Hub" and heli == null:
+		elif g.t == "pit":
+			start_pit()
+	if M.has("rope"):
+		start_rope()
+	if not M.map in ["Hub", "Downtown"]:
 		lock_doors()
+	if M.map != "Hub" and heli == null and M.map != "Downtown":
 		spawn_squad()
 	if M.get("dark", false):
 		RenderingServer.global_shader_parameter_set("g_power", float(Data.MAPS[M.map].power) * 0.22)
@@ -470,6 +485,7 @@ func lock_doors() -> void:
 			P.stow(it, s)
 			break
 	P.place_slots()
+const SQUAD := ["swat", "breacher", "medic"]
 func spawn_squad() -> void:
 	var W = G.world
 	for i in int(G.opts.squad):
@@ -478,7 +494,7 @@ func spawn_squad() -> void:
 			at = W.near_spot(W.spawn_at + Basis(Vector3.UP, W.spawn_yaw) * Vector3(-0.8 + i * 1.6, 0, 1.0), 0.4 + 0.15 * k)
 			if not W.people.any(func(o): return o.global_position.distance_to(at) < 0.8):
 				break
-		var n: NPC = W.spawn_npc("swat", at, W.spawn_yaw + PI)
+		var n: NPC = W.spawn_npc(SQUAD[i % 3], at, W.spawn_yaw + PI)
 		n.post = i
 		n.state = "alert"
 		if i == 0:
@@ -527,6 +543,16 @@ func goal_text(g: Dictionary) -> String:
 			return "Stop the van"
 		"heli":
 			return "Shoot up the truck from the air"
+		"escort":
+			return "Stop %d escort cars" % int(g.n)
+		"cover":
+			return "Clear the shooters from the air"
+		"rope":
+			return "Go down the rope"
+		"pit":
+			return "PIT the runaway" if g.n < 2 else "PIT %d runaways" % int(g.n)
+		"evac":
+			return "Get back to Air One"
 		"pursue":
 			return "Run the truck down in a cruiser"
 		"catch":
@@ -560,7 +586,7 @@ func tick_mission(dt: float) -> void:
 			continue
 		match g.t:
 			"clear":
-				g.done = left == 0 and (waved or not M.has("wave") or clock > 5.0) and goals.all(func(q): return q.done or q.t in ["clear", "arrest"])
+				g.done = left == 0 and (waved or not M.has("wave") or clock > 5.0) and goals.all(func(q): return q.done or q.t in ["clear", "arrest", "evac"])
 			"rescue":
 				g.have = saved
 				g.done = saved >= g.n
@@ -586,6 +612,24 @@ func tick_mission(dt: float) -> void:
 				g.done = chase == null or chase.dead
 			"heli":
 				g.done = tick_heli(g, dt)
+			"escort":
+				g.have = escorts.filter(func(c): return not is_instance_valid(c) or c.dead).size()
+				g.done = g.have >= g.n or heli_ok() and heli.state in ["land", "down"]
+			"cover":
+				g.have = decks.filter(func(n): return not is_instance_valid(n) or not n.hostile()).size()
+				g.time -= dt
+				if g.have >= g.n or g.time <= 0.0:
+					g.done = true
+					G.say("v_pilot_hits", true)
+					toast("Deck's clear enough. Bringing you over the drop.")
+					fly_drop()
+			"rope":
+				tick_rope(dt)
+			"pit":
+				tick_pit(g, dt)
+			"evac":
+				if goals.all(func(q): return q == g or q.done or q.t == "clear" and left == 0):
+					tick_evac(g)
 			"pursue":
 				g.done = chase == null or chase.dead
 			"catch":
@@ -650,7 +694,16 @@ func mark() -> void:
 					L.append(n.global_position)
 		elif g.t == "chase" and chase:
 			L.append(chase.global_position)
-		elif g.t == "pursue" and chase and goals[0].done:
+		elif g.t == "pit" and chase:
+			if G.player.car is Car:
+				L.append(chase.global_position)
+			else:
+				for c in G.world.cars:
+					if c.police and not c.dead and c.driver == null:
+						L.append(c.global_position)
+		elif g.t == "evac" and heli_ok() and heli.evac:
+			L.append(heli.pad)
+		elif g.t == "pursue" and chase and goals.all(func(q): return q.done or not q.t in ["heli", "escort"]):
 			if G.player.car is Car:
 				L.append(chase.global_position)
 			elif heli == null or G.player.car != heli:
@@ -659,7 +712,7 @@ func mark() -> void:
 						L.append(c.global_position)
 		elif g.t == "catch" and suspect and is_instance_valid(suspect):
 			L.append(suspect.global_position)
-	if L.is_empty() and heli == null:
+	if L.is_empty() and (not heli_ok() or G.player.car != heli):
 		for n in hostiles():
 			L.append(n.global_position)
 	for q in L:
@@ -672,7 +725,7 @@ func mark() -> void:
 		beacon.global_position = best + Vector3.UP * 3.5
 func win() -> void:
 	over = true
-	G.say("v_pilot_home" if heli else "v_disp_clear", true)
+	G.say("v_pilot_home" if heli_ok() else "v_disp_clear", true)
 	var gr := grade()
 	var bonus := int(float(M.pay) * {"S": 0.5, "A": 0.3, "B": 0.15, "C": 0.0, "D": -0.25}[gr.g])
 	var pay: int = M.pay + arrests * 90 + bonus
@@ -811,10 +864,247 @@ func start_chase() -> void:
 	chase.route = LOOP.duplicate()
 	chase.ri = 4
 	for i in 2:
-		G.world.spawn_car(["Police", "Police"][i], Vector3(-8.0 + i * 4.4, 0.05, 10.5), -PI / 2)
+		G.world.spawn_car(["ride", "Police"][i], Vector3(-8.0 + i * 4.4, 0.05, 10.5), -PI / 2)
+	road_unit(chase)
+# a patrol car with two officers joins in
+var unit: Car
+func road_unit(c: Car) -> void:
+	if int(G.opts.squad) == 0:
+		return
+	var f := c.global_basis.x
+	unit = G.world.spawn_car("Police", c.global_position - f * 17.0 + Vector3.UP * 0.05, c.global_rotation.y)
+	unit.tail_of = c
+	unit.set_meta("unit", true)
+	unit.driver = "ai"
+	unit.siren_on = true
+	unit.seat_crew(Data.CAST.patrol.pick_random())
+	unit.wake()
+func unit_stopped(c: Car) -> void:
+	if mode != "play" or not is_instance_valid(c) or c.dead:
+		return
+	c.seat_crew("")
+	c.driver = null
+	for i in 2:
+		var n: NPC = G.world.spawn_npc("patrol", G.world.near_spot(c.to_global(Vector3(0.3, 0, -1.8 if i == 0 else 1.8)), 0.8), c.global_rotation.y + PI / 2)
+		n.post = i
+		n.state = "alert"
+# ---- PIT jobs: one runaway after the other
+var pit_i := 0
+var pit_wait := 0.0
+func start_pit() -> void:
+	var W = G.world
+	var P: Player = G.player
+	var ks := ["PoliceSUV", "ride"]
+	if M.map == "Hub":
+		for i in 2:
+			W.spawn_car(ks[i], Vector3(-8.0 + i * 4.4, 0.05, 10.5), -PI / 2)
+	else:
+		var L: Array = W.cars.filter(func(c): return c.police)
+		L.sort_custom(func(a, b): return a.global_position.distance_to(W.spawn_at) < b.global_position.distance_to(W.spawn_at))
+		if L.size():  # start next to the closest cruiser
+			var c: Car = L[0]
+			c.siren_on = true
+			var at: Vector3 = W.near_spot(c.to_global(Vector3(0.4, 0, -2.4)), 0.8)
+			P.teleport(at + Vector3.UP * 0.05, atan2(at.x - c.global_position.x, at.z - c.global_position.z))
+	next_runaway()
+func next_runaway() -> void:
+	var W = G.world
+	var k: String = M.pit[pit_i % M.pit.size()]
+	var at: Vector3
+	var way: Array
+	if M.map == "Hub":
+		way = LOOP.duplicate()
+		at = Vector3(20, 0.1, 97)
+		chase = W.spawn_car(k, at, PI)
+		chase.ri = 4
+	else:
+		# somewhere two streets away, already moving
+		var p: Vector3 = G.player.global_position
+		var S := [Vector2i(0, 0), Vector2i(2, 0), Vector2i(2, 2), Vector2i(0, 2), Vector2i(1, 0), Vector2i(1, 2)]
+		var where := func(q: Vector2i) -> Vector3: return Vector3([-90.0, 0.0, 90.0][q.x], 0, [-70.0, 0.0, 70.0][q.y])
+		S.sort_custom(func(a, b): return absf(where.call(a).distance_to(p) - 75.0) < absf(where.call(b).distance_to(p) - 75.0))
+		var q: Vector2i = S[0]
+		way = city_route(q, Vector2i(1 if q.x < 2 else -1, 0), 90)
+		at = way[0]
+		var d: Vector3 = (way[1] as Vector3) - at
+		chase = W.spawn_car(k, at + Vector3.UP * 0.06, atan2(-d.z, d.x))
+		chase.ri = 1
+	chase.route = way
+	chase.driver = "ai"
+	chase.stall = true
+	chase.band = true
+	chase.pace = 17.0
+	chase.pits = int(M.get("pits", 0))
+	chase.seat_crew(Data.CAST.runner.pick_random())
+	chase.wake()
+	toast("%s, heading away from you. Follow the light." % Data.CARS[k])
+	hint("pit", "PIT: bring your nose up beside their back wheel, match their speed and steer into them.")
+	if pit_i == 0:
+		road_unit(chase)
+	elif is_instance_valid(unit):
+		unit = null
+func tick_pit(g: Dictionary, dt: float) -> void:
+	if pit_wait > 0.0:
+		pit_wait -= dt
+		if pit_wait <= 0.0:
+			next_runaway()
+		return
+	g.done = g.have >= g.n
+func pit(c: Car, by: Car) -> void:
+	var mine: bool = by.driver is Player
+	if mine:
+		for h in [G.player.L, G.player.R]:
+			h.buzz(1.0, 0.25)
+		G.cash(150, "clean PIT")
+	var need := c.pits if c.pits > 0 else 1 if c.mass < 1600.0 else 2
+	toast("PIT! They're spinning" if c.pitted_n >= need else "PIT! One more should do it" if need - c.pitted_n == 1 else "PIT! %d to go" % (need - c.pitted_n))
+	event("pit")
+# ---- down the rope
+var escorts: Array = []
+var decks: Array = []  # the shooters you clear before going down
+var drop_at := Vector3.INF
+func heli_ok() -> bool:
+	return heli != null and is_instance_valid(heli)
+func start_rope() -> void:
+	var W = G.world
+	var P: Player = G.player
+	var at: Vector3 = M.rope.at
+	drop_at = at
+	heli = Heli.new().setup()
+	W.add_child(heli)
+	heli.state = "hover"
+	var c: Vector3 = M.rope.get("ring", at)
+	var a: float = M.rope.from
+	heli.pos = c + Vector3(cos(a), 0, sin(a)) * 105.0 + Vector3.UP * 27.0
+	heli.yaw = atan2(sin(a), -cos(a))
+	heli.global_transform = Transform3D(Basis(Vector3.UP, heli.yaw), heli.pos)
+	heli.board(P)
+	heli.seat_mates(SQUAD.slice(0, mini(int(G.opts.squad), 2)))
+	air_gun(6)
+	decks = []
+	var i := 0
+	for k in M.get("air", []):  # out in the open, where you can see them
+		var b := Vector3.INF
+		for t in 40:
+			var q: Vector3 = W.cells[randi() % W.cells.size()]
+			var o := Vector2(q.x - c.x, q.z - c.z).length()
+			if o > 19.0 or q.distance_to(at) < 5.0 or decks.any(func(n): return n.global_position.distance_to(q) < 4.0):
+				continue
+			if W.ray(q + Vector3.UP * 0.5, q + Vector3.UP * 30.0, 1).is_empty():
+				b = q
+				break
+		if b == Vector3.INF:
+			b = W.near_spot(at, 9.0)
+		var n: NPC = W.spawn_npc(k, b, randf() * TAU)
+		n.cool = 4.0
+		decks.append(n)
+		i += 1
+	if decks.size():
+		heli.circle_at(c, float(M.rope.get("r", 30.0)), float(M.rope.get("h", 18.0)), 8.0)
+	else:
+		fly_drop()
+	get_tree().create_timer(1.5).timeout.connect(func(): if mode == "play": G.say("v_pilot_start", true))
+# a rifle by the door, whatever you brought
+func air_gun(n: int) -> void:
+	var P: Player = G.player
+	if not P.slots.any(func(s): return is_instance_valid(s.item) and s.item is Gun and Data.GUNS[s.item.id].auto):
+		for s in P.slots:
+			if s.t in ["back", "shoulder"] and not is_instance_valid(s.item):
+				var it := Item.make("gun", "Rifle")
+				G.world.add_child(it)
+				P.stow(it, s)
+				P.place_slots()
+				break
+	P.mags["Rifle"] = maxi(int(P.mags.get("Rifle", 0)), n)
+func fly_drop() -> void:
+	if not heli_ok():
+		return
+	var up := drop_at + Vector3.UP * 7.6
+	heli.fly_to([up + Vector3.UP * 7.0, up] if heli.state == "circle" else [up])
+func heli_hover() -> void:
+	if not heli_ok() or over:
+		return
+	heli.drop_rope(drop_at.y)
+	toast("Rope's out. Go, go, go!")
+	G.say("v_pilot_land", true)
+	hint("rope", "Grab the rope with either hand, or press A. Triggers slow you down.")
+var rope_wait := 0.0
+func tick_rope(dt: float) -> void:
+	if not heli_ok() or heli.state != "hover" or G.player.car != heli:
+		rope_wait = 0.0
+		return
+	rope_wait += dt
+	if rope_wait > 20.0:
+		rope_wait = 0.0
+		toast("Grab the rope, or press A")
+# both boots on the ground
+func roped() -> void:
+	for g in goals:
+		if g.t == "rope" and not g.done:
+			g.done = true
+			G.ui("ui_ok")
+			toast("Done: " + goal_text(g))
+	G.set_music("music_action", "-")
+	noise_at_drop()
+func noise_at_drop() -> void:
+	G.world.noise(G.player.feet(), 24.0)
+# ---- the way out
+func tick_evac(g: Dictionary) -> void:
+	if heli_ok() and heli.evac:
+		return
+	if heli_ok() and heli.rider != null:
+		if heli.pos.y > (M.evac as Vector3).y + 11.0:
+			g.done = true
+			G.ui("ui_ok")
+		return
+	if heli_ok() and not heli.has_meta("home"):
+		heli.queue_free()
+	heli = Heli.new().setup()
+	G.world.add_child(heli)
+	var p: Vector3 = M.evac
+	heli.pos = p + Vector3(70, 30, 60)
+	heli.yaw = atan2(60.0, -70.0)
+	heli.global_transform = Transform3D(Basis(Vector3.UP, heli.yaw), heli.pos)
+	heli.evac = true
+	heli.set_meta("home", true)
+	heli.bring_down(p)
+	G.say("v_pilot_down", true)
+	toast("Air One is coming in for you. Get to the light.")
+func aboard() -> void:
+	toast("You're aboard. Hold on!")
+	for n in G.world.people:
+		if n.team == "cop" and n.alive and n.visible_d < 12.0:
+			n.radio("moving", 3.0)
+			break
 const LOOP := [Vector3(48, 0, 27), Vector3(56, 0, 38), Vector3(56, 0, 88), Vector3(48, 0, 98), Vector3(0, 0, 98), Vector3(-48, 0, 98), Vector3(-56, 0, 88), Vector3(-54.5, 0, 62), Vector3(-56, 0, 38), Vector3(-48, 0, 27), Vector3(0, 0, 26.5)]
 func car_down(c: Car, _who) -> void:
-	if c == chase and heli:
+	if c in escorts:
+		toast("Escort down" if not escorts.all(func(q): return q.dead) else "Both escorts down")
+		G.cash(150, "escort stopped")
+		for i in 1 + int(goal_of("rope")):
+			var n: NPC = G.world.spawn_npc(["gunman", "thug"][i], G.world.near_spot(c.to_global(Vector3(0.3, 0, -2.0 + i * 4.0)), 1.4), c.global_rotation.y)
+			n.state = "alert"
+			if c.driver == null and not goal_of("rope"):
+				n.home = n.global_position
+	elif goals.any(func(g): return g.t == "pit") and c == chase:
+		for g in goals:
+			if g.t == "pit":
+				g.have += 1
+				if g.have < g.n:
+					pit_i += 1
+					pit_wait = 6.0
+		toast("Stopped. The driver's bailing out")
+		var n: NPC = G.world.spawn_npc("driver", G.world.near_spot(c.to_global(Vector3(0.4, 0, -2.0)), 1.2), c.global_rotation.y)
+		n.last = G.player.feet()
+		if randf() < 0.5:
+			n.state = "flee"
+			n.go(G.world.far_spot(n.global_position, G.player.feet()), n.K.speed)
+		else:
+			n.state = "fight"
+			n.see = 1.0
+	elif c == chase and heli_ok() and goal_of("rope"):
+		street_drop(c)
+	elif c == chase and (heli or goal_of("heli")):
 		truck_down(c)
 	elif c == chase:
 		toast("Van stopped")
@@ -854,23 +1144,38 @@ func start_heli() -> void:
 	var P: Player = G.player
 	suspect = null
 	warned = false
+	told = false
 	var way := city_route(Vector2i(2, 0), Vector2i(-1, 0), 90)
-	chase = W.spawn_car("Pickup", (way[0] as Vector3) + Vector3(-14, 0.06, 0), PI)
+	chase = W.spawn_car("Pickup", (way[0] as Vector3) + Vector3(-18, 0.06, 0), PI)
 	chase.stall = true
 	chase.hp = 900.0
-	chase.floor_hp = 400.0
+	chase.floor_hp = 400.0 if not goal_of("rope") else 0.0
 	chase.route = way
 	chase.ri = 1
 	chase.driver = "ai"
 	chase.seat_crew("Male_Adult_08" if G.people.has("Male_Adult_08") else Data.CAST.thug[0])
 	chase.wake()
-	tail_car = W.spawn_car("SedanBlack", (way[0] as Vector3) + Vector3(-1, 0.06, 0), PI)
-	tail_car.route = way
-	tail_car.ri = 1
-	tail_car.driver = "ai"
-	tail_car.pace = 14.0
-	tail_car.seat_crew(Data.CAST.gunman[1])
-	tail_car.wake()
+	escorts = []
+	for q in [["GWagon", -36.0, "gunman", Vector3(-0.55, 0.98, 0.0), Data.CAST.gunman[1]], ["Muscle", 0.0, "", Vector3.ZERO, Data.CAST.thug[2]]]:
+		var c: Car = W.spawn_car(q[0], (way[0] as Vector3) + Vector3(q[1], 0.06, 0), PI)
+		c.route = way
+		c.ri = 1
+		c.driver = "ai"
+		c.stall = true
+		c.hp = 260.0
+		c.pace = 15.0
+		c.seat_crew(q[4])
+		c.wake()
+		escorts.append(c)
+		if q[2] != "":
+			var n: NPC = W.spawn_npc(q[2], c.to_global(q[3]), 0.0)
+			n.ride = c
+			n.ride_at = q[3]
+			n.state = "fight"
+			n.cool = 5.0
+	tail_car = escorts[1]
+	chase.lead = escorts[0]
+	tail_car.lead = chase
 	for q in [["gunman", Vector3(-1.05, 0.72, 0.30)], ["rifleman", Vector3(-1.95, 0.72, -0.30)]]:
 		var n: NPC = W.spawn_npc(q[0], chase.to_global(q[1]), 0.0)
 		n.ride = chase
@@ -881,26 +1186,33 @@ func start_heli() -> void:
 	W.add_child(heli)
 	heli.start(chase)
 	heli.board(P)
-	# Air One keeps a rifle by the door
-	if not P.slots.any(func(s): return is_instance_valid(s.item) and s.item is Gun and Data.GUNS[s.item.id].auto):
-		for s in P.slots:
-			if s.t in ["back", "shoulder"] and not is_instance_valid(s.item):
-				var it := Item.make("gun", "Rifle")
-				W.add_child(it)
-				P.stow(it, s)
-				P.place_slots()
-				break
-	P.mags["Rifle"] = maxi(int(P.mags.get("Rifle", 0)), 8)
+	heli.seat_mates(["marksman", "swat"].slice(0, mini(int(G.opts.squad), 2)) if goal_of("rope") else [])
+	air_gun(10)
 	get_tree().create_timer(1.5).timeout.connect(func(): G.say("v_pilot_start", true))
+func goal_of(t: String) -> bool:
+	return M.goals.any(func(g): return g.t == t)
+var told := false
 func tick_heli(g: Dictionary, dt: float) -> bool:
-	if heli == null or chase == null:
+	if not heli_ok() or chase == null:
 		return true
+	var free := escorts.all(func(c): return not is_instance_valid(c) or c.dead)
+	if goal_of("rope"):  # stop the truck, then down onto the street next to it
+		if chase.dead:
+			return true
+		if heli.state == "follow":
+			g.time -= dt
+			if g.time <= 0.0:
+				chase.damaged(9999.0, chase.global_position)
+		return false
+	if heli.state == "follow" and not free and chase.hp <= chase.floor_hp + 1.0 and not told:
+		told = true
+		toast("The truck's limping. Now the escort cars.")
 	if heli.state == "follow":
 		g.time -= dt
 		if not warned and clock > 9.0:
 			warned = true
 			G.say("v_pilot_hits", true)
-		if chase.hp <= chase.floor_hp + 1.0 or g.time <= 0.0:
+		if chase.hp <= chase.floor_hp + 1.0 and free or g.time <= 0.0:
 			var gap := 1e9
 			var at := Vector3(-45, 0.1, 35)
 			for p in G.world.data.get("pads", []):
@@ -915,6 +1227,11 @@ func tick_heli(g: Dictionary, dt: float) -> bool:
 	return heli.state == "down"
 func heli_landed() -> void:
 	G.say("v_pilot_land", true)
+	if heli.evac:
+		toast("Air One is down. Get in!")
+		if M.has("stream") or M.has("wave"):
+			reinforce({"gunman": 2, "thug": 1}, true)
+		return
 	toast("A to hop out")
 	chase.floor_hp = 0.0
 	chase.hp = 330.0
@@ -945,6 +1262,45 @@ func truck_down(c: Car) -> void:
 	# friends waiting where they run to
 	for i in 3:
 		W.spawn_npc(["thug", "gunman", "shotgunner"][i], W.near_spot(sp[(i + 1) % sp.size()], 1.5), randf() * TAU)
+
+# the truck is stopped: the closest open bit of road for the rope, bags spilled round the bed
+func street_drop(c: Car) -> void:
+	G.say("v_pilot_hits", true)
+	toast("Truck's stopped. Get ready to rope down.")
+	var W = G.world
+	drop_at = open_sky(c.global_position, 34.0)
+	for i in 3:
+		var it: Item = W.spawn_pick("MoneyBag", W.near_spot(c.to_global(Vector3(-3.4, 0, -1.6 + i * 1.6)), 1.6))
+		it.goal = true
+	for i in 4:
+		var n: NPC = W.spawn_npc(["gunman", "thug", "rifleman", "shotgunner"][i], W.near_spot(c.global_position + Vector3(cos(i * 1.6) * 6.0, 0, sin(i * 1.6) * 6.0), 2.0), randf() * TAU)
+		n.state = "alert"
+	fly_drop()
+# room for the rotor above and somewhere to stand below
+func open_sky(p: Vector3, far: float) -> Vector3:
+	var W = G.world
+	var best := p
+	var bs := -1e9
+	for i in 70:
+		var a := randf() * TAU
+		var r := lerpf(7.0, far, sqrt(randf()))
+		var c: int = W.cell(p + Vector3(cos(a) * r, 0, sin(a) * r), p.y, 1.2)
+		if c < 0:
+			continue
+		var q: Vector3 = W.cells[c]
+		if not W.ray(q + Vector3.UP * 0.6, q + Vector3.UP * 40.0, 1).is_empty():
+			continue
+		var gap := 11.0
+		for k in 10:
+			var o := q + Vector3.UP * (11.0 if k % 2 else 8.0)
+			var h: Dictionary = W.ray(o, o + Vector3(cos(k * 0.628), 0, sin(k * 0.628)) * 11.0, 1)
+			if h:
+				gap = minf(gap, o.distance_to(h.position))
+		var sc := minf(gap, 9.0) * 6.0 - r * 0.5
+		if sc > bs:
+			bs = sc
+			best = q
+	return best
 
 # ---- the yard
 func owns(g: String) -> bool:
@@ -979,8 +1335,31 @@ func refit(g: String) -> void:
 		piece.queue_free()
 		piece = null
 func rewear() -> void:
+	G.player.body.wear(G.save.look)
+	Gear.dress(G.player.body, G.save.look, false)
 	if twin and is_instance_valid(twin):
 		twin.wear(G.save.look)
+		Gear.dress(twin, G.save.look, true)
+	if not Gear.has("head", "H_Nvg") and G.world:
+		G.world.see_dark(false)
+func wear_it(k: String, v, price: int, l: String) -> void:
+	var key := "wear:%s:%s" % [k, v]
+	if price > 0 and not G.opts.unlock and not key in G.save.own:
+		if int(G.save.cash) < price:
+			return
+		G.save.own.append(key)
+		G.cash(-price, l)
+	G.save.look[k] = v
+	G.write()
+	G.ui("rack", 0.5)
+	if k == "vt" and mode == "hub":
+		G.player.armor = maxf(0.0, 30.0 * float(G.save.armor) + Gear.plates())
+	if k == "head" and v == "H_Nvg":
+		hint("nvg", "Night vision: put your hand on your forehead and squeeze grip.")
+	if k == "ride" and mode == "hub":
+		toast("Your %s is waiting on the next job" % ("cruiser" if v == "" else l.to_lower()))
+	rewear()
+	redraw()
 # what you are working on turns next to the screen
 var piece: Item
 func tick_piece(dt: float) -> void:
@@ -1123,12 +1502,17 @@ func build_hub() -> void:
 	for p in [Vector3(11, 0.06, -5), Vector3(13.6, 0.06, -4), Vector3(16.2, 0.06, -5.4)]:
 		dummy(p)
 	for i in 4:
-		W.spawn_car(["Police", "Pickup", "SedanBlack", "Swat"][i], Vector3(-12.9 + i * 4.4, 0.02, 11.0), -PI / 2)
-	W.spawn_car("Police", Vector3(9.5, 0.02, 11.0), -PI / 2)
-	W.spawn_car("SedanSilver", Vector3(2, 0.02, 24.0), PI)
-	W.spawn_car("SedanRed", Vector3(9, 0.02, 24.0), PI)
+		W.spawn_car(["Police", "Muscle", "PoliceSUV", "Swat"][i], Vector3(-12.9 + i * 4.4, 0.02, 11.0), -PI / 2)
+	W.spawn_car("ride", Vector3(9.5, 0.02, 11.0), -PI / 2)
+	W.spawn_car("Coupe", Vector3(2, 0.02, 24.0), PI)
+	W.spawn_car("GWagon", Vector3(9, 0.02, 24.0), PI)
 	W.spawn_car("Ambulance", Vector3(16.5, 0.02, 11.0), -PI / 2)
 	W.star.set_point_disabled(0, false)
+	# the rest of the shift
+	for q in [["patrol", Vector3(-6.5, 0, -11.5), 0.6], ["detective", Vector3(6.2, 0, -12.4), -0.5], ["marksman", Vector3(-14.5, 0, -5.2), -1.9], ["breacher", Vector3(12.6, 0, -17.6), -2.2], ["patrol", Vector3(-8.0, 0, 7.8), 0.2]]:
+		var n: NPC = W.spawn_npc(q[0], W.near_spot(q[1], 0.3), q[2])
+		n.stay = true
+		n.state = "guard"
 	for i in 9:
 		var it := Item.make("pickup", ["MoneyBag", "Toolbox", "DonutBox", "GasCan", "Laptop", "GoldBar", "Coffee", "EnergyDrink", "RiotShield"][i]) if i != 3 else Item.make("nade", "GasCan")
 		W.add_child(it)
@@ -1400,6 +1784,7 @@ func tick_twin() -> void:
 		twin.mask.w |= 2
 		add_child(twin)
 		twin.wear(G.save.look)
+		Gear.dress(twin, G.save.look, true)
 		twin.push()
 	B.copy_pose(twin)
 	var i: int = Body.ids["Head"]
@@ -1480,7 +1865,7 @@ func tick_wrist(dt: float) -> void:
 	var o := ""
 	if mode == "play":
 		for q in goals:
-			o += ("✓ " if q.done else "") + goal_text(q) + (("  %d/%d" % [q.have, q.n]) if q.t in ["rescue", "defuse", "collect"] else ("  (%d left)" % hostiles().size()) if q.t == "clear" and not q.done else "") + (("  %d:%02d" % [int(q.time) / 60, int(q.time) % 60]) if q.t in ["hold", "defuse"] and not q.done else "") + "\n"
+			o += ("✓ " if q.done else "") + goal_text(q) + (("  %d/%d" % [q.have, q.n]) if q.t in ["rescue", "defuse", "collect", "escort", "cover", "pit"] else ("  (%d left)" % hostiles().size()) if q.t == "clear" and not q.done else "") + (("  %d:%02d" % [int(q.time) / 60, int(q.time) % 60]) if q.t in ["hold", "defuse", "cover"] and not q.done else "") + "\n"
 	elif mode == "hub":
 		o = "Precinct 17 yard\nMenu button opens the menu anywhere"
 	elif mode == "free":

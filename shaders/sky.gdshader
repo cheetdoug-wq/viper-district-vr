@@ -1,34 +1,41 @@
 shader_type sky;
-render_mode use_half_res_pass;
+// Real clouds and a drawn skyline, both coloured by the map: the pictures only hold light and distance.
 global uniform vec3 g_sky;
 global uniform vec3 g_low;
 global uniform vec4 g_fog;
-uniform float city = 1.0;
+uniform float city = 1.0;  // 0 = nothing on the horizon
 uniform vec3 moon = vec3(0.4, 0.6, 0.3);
 uniform vec3 moon_c = vec3(0.6, 0.7, 1.0);
-float h1(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+uniform sampler2D pano : filter_linear_mipmap, repeat_enable;  // r lit windows, g daylight on it, b haze (1 = open sky)
+uniform sampler2D clouds : filter_linear_mipmap, repeat_enable;
+uniform vec2 span = vec2(-6.0, 24.0);  // degrees the skyline picture covers
+uniform float turn = 0.0;
+uniform float night = 0.5;
+uniform float deep = 1.0;
+uniform vec3 land = vec3(1.0);
 void sky() {
 	vec3 d = EYEDIR;
-	vec3 c = mix(g_low, g_sky, smoothstep(-0.05, 0.6, d.y));
-	c = mix(g_fog.rgb * 1.2, c, smoothstep(-0.02, 0.16, d.y));
+	float el = asin(clamp(d.y, -1.0, 1.0)), u = atan(d.x, -d.z) / TAU + 0.5 + turn;
+	vec3 fog = g_fog.rgb * 1.2, open = mix(g_low, g_sky, smoothstep(-0.05, 0.6, d.y));
+	vec3 r = d.y > -0.02 ? textureLod(clouds, vec2(u, 1.0 - max(el, 0.0) / (PI * 0.5)), 0.0).rgb * 2.0 : vec3(1.0);
+	r = mix(vec3(1.0), r, smoothstep(-0.02, 0.10, d.y));
+	vec3 c = mix(fog, open, smoothstep(-0.06, 0.13, d.y)) * r * deep;
 	vec3 m = normalize(moon);
 	float md = dot(d, m);
-	c += moon_c * (smoothstep(0.9993, 0.9996, md) * 1.2 + pow(max(md, 0.0), 60.0) * 0.12);
-	vec2 g = vec2(atan(d.x, d.z) * 60.0, d.y * 90.0);
-	vec2 s = floor(g * 2.0);
-	c += vec3(0.7, 0.8, 1.0) * step(0.9965, h1(s)) * smoothstep(0.5, 0.1, length(fract(g * 2.0) - 0.5)) * smoothstep(0.25, 0.6, d.y) * 0.5 * (1.0 - smoothstep(0.25, 0.55, g_sky.r + g_low.r * 0.4));
-	if (city > 0.0 && d.y < 0.3) {
-		for (int k = 0; k < 2; k++) {
-			float a = atan(d.x, d.z) * (k == 0 ? 14.0 : 9.0) + float(k) * 3.7, i = floor(a), h = 0.03 + (k == 0 ? 0.13 : 0.2) * h1(vec2(i, float(k) + 5.0));
-			float y = d.y / max(0.2, length(d.xz));
-			if (y < h && y > -0.05) {
-				vec3 b = mix(g_fog.rgb, g_low, 0.25) * (k == 0 ? 0.75 : 0.45);
-				vec2 w = vec2(fract(a) * 6.0, y * 90.0);
-				float on = step(0.72, h1(floor(w) + i * 7.0)) * step(0.25, fract(w.x)) * step(0.35, fract(w.y));
-				b += mix(vec3(1.0, 0.72, 0.38), vec3(0.6, 0.8, 1.0), h1(vec2(i, 9.0)) * 0.5) * on * 0.35;
-				c = b;
-			}
-		}
+	c += moon_c * (smoothstep(0.9993, 0.9996, md) * 1.2 * night + pow(max(md, 0.0), 60.0) * 0.10);
+	float v = (degrees(el) - span.x) / (span.y - span.x);
+	if (city > 0.0 && v < 1.0) {
+		vec3 q = v > 0.0 ? textureLod(pano, vec2(u, 1.0 - v), 0.0).rgb : vec3(0.0, 0.5, 0.8);
+		float solid = 1.0 - smoothstep(0.82, 0.98, q.b), hz = clamp(q.b / 0.8, 0.0, 1.0);
+		vec3 air = mix(fog, mix(g_low, g_sky, 0.12), 0.42) * mix(1.0, deep, 0.7);
+		vec3 b = (g_low * 0.55 + g_sky * 0.45) * land * q.g * q.g * 0.62 * mix(1.0, deep, 0.8);
+		b = mix(b, air, hz) + vec3(1.0, 0.70, 0.36) * q.r * q.r * (0.25 + 0.95 * night) * (1.0 - hz * 0.7);
+		b = mix(g_fog.rgb, b, smoothstep(-3.5, 0.6, degrees(el) + (span.x < -20.0 ? 26.0 : 0.0)));  // the ground melts into the fog of the map
+		c = mix(c, b, solid);
+	}
+	if (g_fog.w < 0.0) {
+		float g = 1.0 - exp(-dot(c, vec3(0.32, 0.50, 0.18)) * 4.0);
+		c = vec3(0.16, 0.62, 0.24) * g * g + vec3(0.008, 0.10, 0.022) * g;
 	}
 	COLOR = c;
 }

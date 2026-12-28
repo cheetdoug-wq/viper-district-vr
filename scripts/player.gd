@@ -1,6 +1,7 @@
 class_name Player
 extends CharacterBody3D
 const MT := preload("res://scripts/paint.gd")
+const Gear := preload("res://scripts/gear.gd")
 # You: room-scale body, movement, climbing, holsters, health and your own visible arms.
 var origin: XROrigin3D
 var cam: XRCamera3D
@@ -13,6 +14,7 @@ var hp := 100.0
 var armor := 0.0
 var alive := true
 var car = null
+var line = null  # the fast rope you are on
 var torso := 0.0  # yaw of the chest
 var torso_t := 0.0
 var slots: Array = []
@@ -100,6 +102,7 @@ func _ready() -> void:
 	body.mask.w = 1 | 16
 	body.push()
 	body.wear(G.save.look)
+	Gear.dress(body, G.save.look, false)
 	body.play("none_idle", 0.0)
 	for m in body.meshes:
 		m.custom_aabb = AABB(Vector3(-3, -3, -3), Vector3(6, 6, 6))
@@ -217,13 +220,16 @@ func take_from(s: Dictionary, h: Hand) -> bool:
 	var k := "shell" if Data.shells(g) else "loader" if g == "Revolver" else "mag"
 	var it := Item.make(k, g)
 	if k == "mag":
-		it.rounds = Data.GUNS[g].mag
+		var T := Data.tuned(g, G.save.fit.get(g, {}))
+		it.rounds = T.mag
+		if T.get("ext", false):
+			it.stretch()
 		if g == "Taser":
 			it.rounds = 1
 	it.life = 45.0
 	G.world.add_child(it)
 	var gb := Basis(Vector3(0, 0, -1), Vector3.UP, Vector3.RIGHT)
-	var xf: Transform3D = it.offer(h.palm_goal(), h)[2] if k == "mag" else Transform3D(gb.inverse(), Vector3.ZERO)
+	var xf: Transform3D = it.offer(h.palm_goal(), h)[2] if k == "mag" or h.mag_palm("Ammo:" + k) != Vector3.INF else Transform3D(gb.inverse(), Vector3.ZERO)
 	it.global_transform = h.palm_goal() * xf.affine_inverse()
 	h.take(it, "free", xf)
 	G.play("holster", h.palm_goal().origin, 0.5, 1.3)
@@ -377,6 +383,12 @@ func _physics_process(dt: float) -> void:
 		G.ui("thud0", 0.35)
 
 func walk(dt: float) -> void:
+	if line:
+		if is_instance_valid(line):
+			line.slide(self, dt)
+			return
+		line = null
+		col.disabled = false
 	# follow the real head: slide the capsule under it, then pull the room back by whatever the walls refused
 	var e := cam.global_position
 	var want := Vector3(e.x - global_position.x, 0, e.z - global_position.z)
@@ -424,7 +436,7 @@ func walk(dt: float) -> void:
 		sprint = false
 	if L.pressed("stick"):
 		sprint = true
-	var sp := (5.2 if sprint else 3.1) * (0.55 if ducked or H < 1.15 else 1.0) * (0.0 if not alive else 1.0)
+	var sp := (5.2 if sprint else 3.1) * float(Gear.speed()) * (0.55 if ducked or H < 1.15 else 1.0) * (0.0 if not alive else 1.0)
 	var yb := Basis(Vector3.UP, head_yaw())
 	var w := yb * Vector3(mv.x, 0, -mv.y) * sp
 	var k := 1.0 - exp(-(11.0 if is_on_floor() else 2.0) * dt)
@@ -496,6 +508,8 @@ func start_climb(h: Hand) -> void:
 	velocity = Vector3.ZERO
 	ducked = false
 func end_climb(v: Vector3, at: Vector3) -> void:
+	if line:
+		return
 	for h in climbers.duplicate():
 		if not h.climb_on:
 			climbers.erase(h)
@@ -532,7 +546,7 @@ func buttons(_dt: float) -> void:
 		shout()
 	if R.pressed("b") and not (R.item is Gun):
 		toggle_torch()
-	if R.pressed("a") and not (R.item is Gun) and not car and is_on_floor():
+	if R.pressed("a") and not (R.item is Gun) and not car and not line and is_on_floor():
 		velocity.y = 4.6
 	if R.pressed("stick"):
 		G.game.toggle_slow()
@@ -599,6 +613,7 @@ func _process(dt: float) -> void:
 	if body.mask.x != want:
 		body.mask.x = want
 		body.mask.w = (1 | 16) if show_all else 0
+		Gear.bare(body, show_all)
 		body.push()
 	var st := stand()
 	var full := float(G.opts.eye)
@@ -661,6 +676,8 @@ func _process(dt: float) -> void:
 		vg = clampf((speed_v - 1.5) / 3.5, 0.0, 1.0) * 0.55 if not car else 0.0
 		if G.opts.turn == 1 and absf(R.stick.x) > 0.15:
 			vg = maxf(vg, 0.6)
+	if G.world and G.world.dark_eyes:
+		vg = maxf(vg, 0.40)
 	var inside := 0.0
 	if not car:
 		var w: Dictionary = G.world.ray(Vector3(global_position.x, eye().y, global_position.z), eye(), 1) if G.world else {}
@@ -758,6 +775,8 @@ func damage(d: float, from: Vector3, soft := false) -> void:
 	if not alive or god or G.game.mode == "menu":
 		return
 	d *= [0.5, 0.8, 1.25][clampi(int(G.opts.diff), 0, 2)]
+	if soft and Gear.has("face", "F_Gas"):
+		d *= 0.5
 	if armor > 0 and not soft:
 		var a := minf(armor, d * 0.65)
 		armor -= a
@@ -791,13 +810,13 @@ func add_armor(n: float) -> bool:
 		G.ui("heal")
 		return true
 func max_armor() -> float:
-	return 60.0 + 30.0 * float(G.save.armor)
+	return 60.0 + 30.0 * float(G.save.armor) + Gear.plates()
 func blind(dist: float) -> void:
-	white = clampf(2.4 - dist * 0.2, 0.4, 2.2)
+	white = clampf(2.4 - dist * 0.2, 0.4, 2.2) * (0.45 if Gear.dims_flash() else 1.0)
 func revive() -> void:
 	hp = 100.0
 	alive = true
-	armor = 30.0 * float(G.save.armor)
+	armor = maxf(0.0, 30.0 * float(G.save.armor) + Gear.plates())
 	red = 0
 	white = 0
 	ducked = false

@@ -16,8 +16,8 @@ func _ready() -> void:
 		low = minf(low, P.hp + P.armor)
 		for n in G.world.people:
 			if n.gun and n.get("team") == "crim":
-				var r = n.get("mag") if n.get("mag") != null else 0
-				if ammo.has(n) and r < ammo[n]:
+				var r = n.clip_n
+				if ammo.has(n) and r != ammo[n]:
 					shots += 1
 				ammo[n] = r
 		if i % 360 == 0:

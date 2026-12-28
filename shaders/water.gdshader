@@ -16,10 +16,17 @@ void vertex() {
 	wn = MODEL_NORMAL_MATRIX * NORMAL;
 	cam = CAMERA_POSITION_WORLD;
 }
-float hs(vec2 p) { return sin(p.x * 1.7 + TIME * 0.9) * sin(p.y * 1.3 - TIME * 0.7) + 0.5 * sin(p.x * 3.9 - TIME * 1.6 + p.y * 2.1); }
+// crossing swells pushed about by a slower one, so no grid shows from the air
+float hs(vec2 p) {
+	p += vec2(sin(p.y * 0.21 + TIME * 0.17), sin(p.x * 0.17 - TIME * 0.13)) * 2.6;
+	return sin(dot(p, vec2(1.61, 0.53)) + TIME * 0.9) * 0.55 + sin(dot(p, vec2(-0.72, 1.37)) - TIME * 0.7) * 0.5 + 0.35 * sin(dot(p, vec2(2.9, -2.3)) - TIME * 1.6);
+}
 void fragment() {
 	vec2 p = wp.xz; float h = hs(p), a = hs(p + vec2(0.1, 0.0)), b = hs(p + vec2(0.0, 0.1));
-	vec3 n = normalize(vec3((h - a) * 1.1, 1.0, (h - b) * 1.1)), v = normalize(cam - wp);
+	vec3 v = cam - wp;
+	float k = 1.1 / (1.0 + length(v) * 0.05);  // far waves melt together
+	v = normalize(v);
+	vec3 n = normalize(vec3((h - a) * k, 1.0, (h - b) * k));
 	vec4 e, d;
 	volume(wp + vec3(0.0, 0.5, 0.0), e, d);
 	ALBEDO = fogged(lit(wp, n, v, color, 0.08, 0.0, e, d), wp, cam);

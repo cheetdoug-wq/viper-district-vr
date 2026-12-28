@@ -69,6 +69,11 @@ vec3 fogged(vec3 c, vec3 p, vec3 cam) {
 	float l = distance(p, cam);
 	float k = 1.0 - exp(-l * l * g_fog.w * g_fog.w);
 	// bright spots roll off softly instead of clipping to white
+	if (g_fog.w < 0.0) {  // night vision: everything there is, turned up, in green
+		float g = dot(mix(c, g_fog.rgb * 0.6, k * 0.7), vec3(0.32, 0.50, 0.18));
+		g = 1.0 - exp(-(g + 0.004) * 5.0);
+		return vec3(0.16, 0.62, 0.24) * g * g + vec3(0.008, 0.10, 0.022) * g;
+	}
 	c = min(c, 0.45 + 0.50 * (1.0 - exp(-max(c - 0.45, 0.0) / 0.95)));
 	return mix(c, g_fog.rgb, k);
 }

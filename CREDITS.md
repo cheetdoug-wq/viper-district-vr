@@ -33,8 +33,27 @@ Everything below is used with thanks. Models were cut up, rescaled, re-textured 
 | [Shvan '92 Ambulance - Low Poly model](https://sketchfab.com/3d-models/shvan-92-ambulance-low-poly-model-2856dd3c61f940909dced9a5c0379484) | Daniel Zhabotinsky | CC BY 4.0 |
 | [Doutrive '78 - Low poly model](https://sketchfab.com/3d-models/doutrive-78-low-poly-model-30700a84311c4bea9ef722f0773ce92a) | Daniel Zhabotinsky | CC BY 4.0 |
 | [Burned-out Cars](https://sketchfab.com/3d-models/burned-out-cars-701066df6b914fd08318524c7ccd96a7) | Renafox | CC BY 4.0 |
+| [EC 135](https://sketchfab.com/3d-models/ec-135-ec30f802c6ac43a8843948fbadb674d2) | GRIP420 | CC BY 4.0 |
+| [2001 Crown Victoria Police Interceptor Game Pr](https://sketchfab.com/3d-models/2001-crown-victoria-police-interceptor-game-prop-9f30d360cee343efb5a441978ddb57bd) | 8sianDude | CC BY 4.0 |
+| [Lowpoly Generic SUV Police](https://sketchfab.com/3d-models/lowpoly-generic-suv-police-259fc16c23d548ba8d5802c563d8ebdc) | mk2design | CC BY 4.0 |
+| [( FREE ) Dodge Challenger SRT](https://sketchfab.com/3d-models/free-dodge-challenger-srt-38a1fd572beb433fa2d26d8c1070c8fa) | SDC PERFORMANCE™️ | CC BY 4.0 |
+| [Mercedes Benz G-class W263](https://sketchfab.com/3d-models/mercedes-benz-g-class-w263-1a2a52b16cad4e618af347461817895c) | Lexyc16 | CC BY 4.0 |
+| [Nissan 200SX Silvia S14](https://sketchfab.com/3d-models/nissan-200sx-silvia-s14-f2a917a924734a89a020e7f970e55e7c) | Lexyc16 | CC BY 4.0 |
+| [PBR Tactical Helmet](https://sketchfab.com/3d-models/pbr-tactical-helmet-ad5de2de22af429cbcaf2a96e3520b80) | Simon Coenen | CC BY 4.0 |
+| [Baseball Cap](https://sketchfab.com/3d-models/baseball-cap-1c1d34d73fd94e6b9e8f82b1eb7194a0) | Scott VanArsdale | CC BY 4.0 |
+| [Police Hat](https://sketchfab.com/3d-models/police-hat-3ccb6b620ee34fc0a1c1b403d11eca9b) | JalenJacobson | CC BY 4.0 |
+| [Tactical Helmet](https://sketchfab.com/3d-models/tactical-helmet-d8a31c16ee4847d9ac3719ec8a8767e4) | ErhanMatur | CC BY 4.0 |
+| [Masks pack 2](https://sketchfab.com/3d-models/masks-pack-2-5308392d4a9f4535883d2f6d477ee9de) | Dmitriy Dryzhak | CC BY 4.0 |
+| [Russian GP-5 Gas Mask - (Filter Damaged)](https://sketchfab.com/3d-models/russian-gp-5-gas-mask-filter-damaged-a4cea22eddbf4e3fa7dd8d622642e635) | MattMakesSwords | CC BY 4.0 |
+| [Aviator sunglasses](https://sketchfab.com/3d-models/aviator-sunglasses-00d1cb5aa82745228a3b764c97f867de) | Kimppo | CC BY 4.0 |
+| [Deal With It Sunglasses](https://sketchfab.com/3d-models/deal-with-it-sunglasses-cd4d5594a09d422b9c588dd9941476d9) | BitGem | CC BY 4.0 |
+| [samurai mask](https://sketchfab.com/3d-models/samurai-mask-44b7bb726d3b4bf8b5b6dff60794bcd3) | ekaterina.krasnova | CC BY 4.0 |
+| [Demon Mask](https://sketchfab.com/3d-models/demon-mask-e8f1ddf1cd344a50bdb4a30beaff8333) | egorova.e | CC BY 4.0 |
+| [Free Sunglasses Set (LowPoly)](https://sketchfab.com/3d-models/free-sunglasses-set-lowpoly-2fd738be560d4d07b83bc4a3ab97c0c9) | Berk Gedik | CC BY 4.0 |
+| [Silencers Pack 1](https://sketchfab.com/3d-models/silencers-pack-1-e96a019757a6440390edfef888f0867e) | Pedro Belthori | CC BY 4.0 |
+| [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library) | Ben Jaszczak and contributors | CC0 |
 | [Microsoft Rocketbox avatars (people)](https://github.com/microsoft/Microsoft-Rocketbox) | Microsoft | MIT |
-| [Textures and props](https://polyhaven.com) | Poly Haven | CC0 |
+| [Textures, props and skies](https://polyhaven.com) | Poly Haven | CC0 |
 | [Voices](https://elevenlabs.io) | ElevenLabs text to speech | - |
 | [Godot Engine 4.5](https://godotengine.org/license) | Juan Linietsky, Ariel Manzur and contributors | MIT |
 | [Inter typeface](https://rsms.me/inter/) | The Inter Project Authors | SIL OFL 1.1 |

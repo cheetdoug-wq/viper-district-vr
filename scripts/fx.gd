@@ -391,10 +391,10 @@ func impact(at: Vector3, n: Vector3, big := false) -> void:
 	emit("dust", at, n)
 	if randf() < 0.5:
 		emit("spark", at, n)
-	if randf() < 0.22:
+	if randf() < 0.16:
 		G.play("ricochet", at, 0.5, 1.0, 3.0, 0.1)
 	else:
-		G.play("hit", at, 0.35, 1.7, 3.0, 0.03)
+		G.play("chip", at, 0.5, 1.0, 3.0, 0.03)
 func tracer(a: Vector3, b: Vector3) -> void:
 	var d := b - a
 	var l := d.length()
@@ -471,28 +471,54 @@ func explode(at: Vector3, r: float, dmg: float, who = null) -> void:
 			if b.has_method("damaged"):
 				b.damaged(dmg * (1.0 - minf(1, l / r)), at)
 
+func flame(n: int, r := 0.0) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.mesh = (bursts.boom[0] as CPUParticles3D).mesh
+	p.amount = n
+	p.lifetime = 0.7
+	p.gravity = Vector3(0, 2.2, 0)
+	p.initial_velocity_max = 0.5
+	p.spread = 40
+	p.direction = Vector3.UP
+	p.color = Color(1.0, 0.45, 0.10, 0.7)
+	p.scale_amount_min = 0.4 if r == 0.0 else 0.2
+	p.scale_amount_max = 1.0 if r == 0.0 else 0.5
+	if r > 0.0:
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		p.emission_box_extents = Vector3(r, 0.4, r)
+	var c := Curve.new()
+	c.add_point(Vector2(0, 0.5))
+	c.add_point(Vector2(0.4, 1))
+	c.add_point(Vector2(1, 0.1))
+	p.scale_amount_curve = c
+	return p
+# burning shot: a tongue of sparks out of the barrel
+var tongue: CPUParticles3D
+func dragon(at: Vector3, d: Vector3) -> void:
+	if tongue == null:
+		tongue = flame(26)
+		tongue.one_shot = true
+		tongue.explosiveness = 0.85
+		tongue.lifetime = 0.5
+		tongue.spread = 7
+		tongue.gravity = Vector3(0, -1.5, 0)
+		tongue.initial_velocity_min = 6.0
+		tongue.initial_velocity_max = 17.0
+		tongue.scale_amount_min = 0.12
+		tongue.scale_amount_max = 0.5
+		tongue.emitting = false
+		add_child(tongue)
+	tongue.global_position = at
+	tongue.direction = d
+	tongue.restart()
+	G.play("whoosh", at, 1.0, 0.7, 6.0)
 func fire(at: Vector3, r := 1.6, life := 9.0) -> void:
 	var n := Node3D.new()
 	add_child(n)
 	n.global_position = at
 	var L := []
 	for i in 7:
-		var p := CPUParticles3D.new()
-		p.mesh = (bursts.boom[0] as CPUParticles3D).mesh
-		p.amount = 7
-		p.lifetime = 0.7
-		p.gravity = Vector3(0, 2.2, 0)
-		p.initial_velocity_max = 0.5
-		p.spread = 40
-		p.direction = Vector3.UP
-		p.color = Color(1.0, 0.45, 0.10, 0.7)
-		p.scale_amount_min = 0.4
-		p.scale_amount_max = 1.0
-		var c := Curve.new()
-		c.add_point(Vector2(0, 0.5))
-		c.add_point(Vector2(0.4, 1))
-		c.add_point(Vector2(1, 0.1))
-		p.scale_amount_curve = c
+		var p := flame(7)
 		n.add_child(p)
 		p.position = Vector3(randf_range(-r, r), 0.05, randf_range(-r, r)) * 0.6
 		L.append(p)

@@ -8,7 +8,20 @@ A police tactical shooter for Meta Quest 2, 3, 3S and Pro. Built with Godot 4.5.
 
 Breach locked doors, shout suspects down, watch for the ones who fake it, cuff them or fight them, drive the cruisers, and chase a truck from the door of a police helicopter before you finish it on the ground.
 
-19 missions and random raids across 14 maps, 17 guns you load by hand, 24 kinds of suspects, a sandbox, and a precinct to walk around in.
+26 missions and random raids across 14 maps, 17 guns you load by hand, a sandbox, and a precinct to walk around in.
+
+## New in 4.1
+
+- **Magazines:** your hand really closes round the magazine, and it goes in where the slot is.
+- **Suspects:** more of them give up, they take longer to start shooting, and they use cover.
+- **Helicopter raids:** ride in with Air One, clear the shooters from the door, then slide down the rope with your team.
+- **Seven missions:** Black Water, Runaway, Estate Sale, Convoy, Scrap Run, Glass Ceiling and Street King.
+- **Cars:** new cruiser, police SUV, muscle car, drift coupe and G-Wagon. Tap a runaway behind its back wheel to spin it out.
+- **Gear that does something:** helmets, night vision, masks, glasses, vests, vest patches and your own cruiser.
+- **Gun parts:** 4x scope, compensators, bipod, green laser, bigger magazines, auto trigger, armour piercing, hollow point, beanbag and fire rounds, and charms.
+- **Police:** breachers, medics, marksmen, patrol officers and detectives.
+- **Backgrounds:** a real sky and skyline round every map.
+- **Sound:** new gunshots and many more effects.
 
 ## New in 4.0.2
 

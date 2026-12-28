@@ -4,6 +4,7 @@ const MT := preload("res://scripts/paint.gd")
 # A drivable car: ray suspension, tyres that can slide, a steering wheel you turn with your hands, engine sound, siren, damage.
 var kind := "SedanRed"
 var police := false
+var badge := false  # belongs to the police whatever it looks like
 var van := false
 var wheels: Array = []
 var steer := 0.0
@@ -49,10 +50,30 @@ var stall := false  # breaks down instead of blowing up
 var floor_hp := 0.0  # cannot be worn down below this
 var crew: Body  # somebody at the wheel
 var pace := 15.0
+# mass kg, health, push, top speed m/s, deep engine note
+const SPEC := {"Police": [1500.0, 520.0, 10.4, 31.0, true], "PoliceSUV": [2100.0, 700.0, 10.2, 30.0, true], "Muscle": [1550.0, 460.0, 11.2, 32.0, true], "Coupe": [1250.0, 380.0, 10.2, 31.0, false], "GWagon": [2300.0, 640.0, 9.0, 27.0, true], "SedanBlack": [1300.0, 420.0, 8.6, 27.0, false]}
+var push := 7.8
+var top_v := 27.0
+var deep := false
+# the PIT: nose behind their back wheel, steer in, and the back comes round
+var pit_t := 0.0
+var pit_w := 0.0
+var pits := 0  # how many it takes; 0 = by weight
+var pitted_n := 0
+var full := 0.0
+var pit_by: Car
+var tail_of: Car  # a patrol car chasing this one
+var trail: Array = []
+var band := false  # keeps within reach of the player and swerves at them
+var swipe := 0.0
+var swipe_t := 2.0
+var look_t := 0.0
+var side := 0.0  # going round something in the road
+var lead: Car  # keeps its distance to this one
 
 func setup(k: String) -> Car:
 	kind = k
-	police = k in ["Police", "Swat"]
+	police = badge or k in ["Police", "PoliceSUV", "Swat"]
 	van = k in ["Van", "Swat", "Ambulance"]
 	var C: Dictionary = G.models.cars
 	M = C.meta[k]
@@ -108,14 +129,22 @@ func setup(k: String) -> Car:
 	a.size = Vector3(len_ - 0.15, belt - 0.32, wide * 2.0)
 	shape(a, Vector3(mid, (belt + 0.32) * 0.5, 0))
 	var top := BoxShape3D.new()
-	var back := lo.x + 0.15 if van or k == "Wagon" else seat_at.x - 1.35 if not k in ["Pickup", "SedanRed"] else seat_at.x - 0.55
+	var back := lo.x + 0.15 if van or k in ["Wagon", "PoliceSUV", "GWagon"] else seat_at.x - 1.35 if not k in ["Pickup", "SedanRed"] else seat_at.x - 0.55
 	var front := wc.x + (0.35 if not van else 0.45)
 	top.size = Vector3(front - back, float(M.roof) - belt, wide * (1.65 if not van else 1.9))
 	shape(top, Vector3((front + back) * 0.5, (float(M.roof) + belt) * 0.5, 0))
+	push = 7.0 if van else 7.8
 	mass = {"Swat": 4200.0, "Ambulance": 2400.0, "Van": 1900.0, "Pickup": 1600.0}.get(k, 1300.0)
 	hp = {"Swat": 1500.0, "Van": 560.0, "Ambulance": 620.0}.get(k, 420.0)
+	if SPEC.has(k):
+		var q: Array = SPEC[k]
+		mass = q[0]
+		hp = q[1]
+		push = q[2]
+		top_v = q[3]
+		deep = q[4]
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
-	center_of_mass = Vector3(0.05, 0.36 if not van else 0.45, 0)
+	center_of_mass = Vector3(0.05, 0.45 if van else 0.40 if k in ["PoliceSUV", "GWagon"] else 0.36, 0)
 	collision_layer = 32
 	collision_mask = 1 | 2 | 32 | 64 | 128
 	linear_damp = 0.03
@@ -174,9 +203,12 @@ func enter(P: Player) -> void:
 		h.climb_on = false
 		if h.item is Item:
 			h.item.add_collision_exception_with(self)
+	if hum:
+		hum.queue_free()
+		hum = null
 	for i in 3:
 		var a := AudioStreamPlayer3D.new()
-		a.stream = G.looped(G.stream(["eng_lo", "eng_mid", "eng_hi"][i]))
+		a.stream = G.looped(G.stream((["v8_lo", "v8_mid", "v8_hi"] if deep else ["eng_lo", "eng_mid", "eng_hi"])[i]))
 		a.volume_db = -60
 		a.unit_size = 6
 		add_child(a)
@@ -283,16 +315,63 @@ func controls(dt: float) -> void:
 		else:
 			G.play("bell", global_position, 1.0, 0.35, 9.0)
 
+# a patrol car follows the exact line the runner took
+func follow_trail() -> bool:
+	if not is_instance_valid(tail_of) or tail_of.dead:
+		if absf(speed()) < 1.0 and not has_meta("out"):
+			set_meta("out", true)
+			G.game.unit_stopped(self)
+		throttle = 0.0
+		brake = 1.0
+		return false
+	var c := tail_of.global_position
+	if trail.is_empty() or (trail[-1] as Vector3).distance_to(c) > 3.0:
+		trail.append(c)
+	while trail.size() > 2 and to_local(trail[0]).x < 5.0:
+		trail.pop_front()
+	route = trail
+	ri = mini(1, trail.size() - 1)
+	return true
 func drive_ai(dt: float) -> void:
+	if tail_of != null or has_meta("unit"):
+		if not follow_trail():
+			return
 	if route.is_empty():
 		return
 	var t: Vector3 = route[ri]
 	var l := to_local(t)
-	if Vector2(l.x, l.z).length() < 9.0:
+	if Vector2(l.x, l.z).length() < 9.0 and tail_of == null:
 		ri = (ri + 1) % route.size()
+	look_t -= dt
+	if look_t <= 0.0:  # a wreck or a parked car in the way: go round it
+		look_t = 0.12
+		side = 0.0
+		if speed() > 3.0:
+			for z in [-0.7, 0.7]:
+				var o := to_global(Vector3(hi.x + 0.3, 0.75, z))
+				var h: Dictionary = G.world.ray(o, o + global_basis.x * (8.0 + speed() * 0.7), 32, [get_rid()])
+				if h and h.collider is Car and h.collider.speed() < speed() - 3.0 and h.collider != pit_by and not h.collider.driver is Player:
+					side = -3.4 if to_local(h.collider.global_position).z > -0.4 else 3.0
+					break
+	if side != 0.0:
+		l = Vector3(minf(l.x, 11.0), 0, clampf(l.z, -1.5, 1.5) + side)
 	var an := atan2(l.z, l.x)
 	wheel_a = lerpf(wheel_a, clampf(an * 3.2, -2.3, 2.3), 1.0 - exp(-7.0 * dt))
-	var want := pace if absf(an) < 0.3 else 8.5
+	var fast := pace
+	if tail_of:
+		fast = clampf(tail_of.speed() + (tail_of.global_position.distance_to(global_position) - 13.0) * 0.6, 0.0, 26.0)
+	elif is_instance_valid(lead) and not lead.dead and to_local(lead.global_position).x > 0.0:
+		fast = clampf(lead.speed() + (lead.global_position.distance_to(global_position) - 13.0) * 0.6, 3.0, pace * 1.2)
+	elif band and G.player.car is Car:
+		var pc: Car = G.player.car
+		var gap := pc.global_position.distance_to(global_position)
+		fast = pace * clampf(1.22 - gap * 0.007, 0.70, 1.15)
+		swipe_t -= dt
+		var q := to_local(pc.global_position)
+		if swipe_t < 0.0 and absf(q.x) < 3.2 and absf(q.z) < 4.2 and speed() > 7.0:  # leans on you when you come alongside
+			swipe_t = randf_range(2.5, 5.0)
+			swipe = 0.55 * signf(q.z)
+	var want := fast if absf(an) < 0.3 else minf(fast, 8.5 if not band else 10.0)
 	throttle = 0.85 if speed() < want else 0.0
 	brake = 0.5 if speed() > want + 4 else 0.0
 	if back_t > 0.0:  # reversing out of a jam, nose swinging toward the road
@@ -309,7 +388,10 @@ func drive_ai(dt: float) -> void:
 		throttle = 0.6
 		brake = 0.0
 		return
-	stuck_t = stuck_t + dt if absf(speed()) < 0.8 else 0.0
+	if absf(swipe) > 0.02:
+		wheel_a += swipe * 1.2
+		swipe = move_toward(swipe, 0.0, dt)
+	stuck_t = stuck_t + dt if absf(speed()) < 0.8 and want > 2.0 else 0.0
 	if stuck_t > 1.2:
 		stuck_t = 0.0
 		back_t = 2.0
@@ -328,11 +410,14 @@ func _physics_process(dt: float) -> void:
 		brake = 0.6
 	if dead:
 		throttle = 0
+	if pit_t > 0.0:
+		pit_tick(dt)
+	elif driver != null and police and not dead:
+		pit_try()
 	var v := speed()
 	var up := global_basis.y
 	reversing = brake > 0.1 and v < 1.0 and driver != null
-	var top := 27.0
-	var power := (9.5 if police else 8.6 if kind == "SedanBlack" else 7.0 if van else 7.8) * mass * throttle * clampf(1.0 - v / top, 0.0, 1.0)
+	var power := push * mass * throttle * clampf(1.0 - v / top_v, 0.0, 1.0)
 	if reversing:
 		power = -5.0 * mass * brake * clampf(1.0 + v / 9.0, 0.0, 1.0)
 	steer = lerpf(steer, clampf(wheel_a / 2.2, -1, 1) * lerpf(0.58, 0.16, clampf(absf(v) / 24.0, 0, 1)), 1.0 - exp(-12.0 * dt))
@@ -365,6 +450,8 @@ func _physics_process(dt: float) -> void:
 			var vs := pv.dot(s)
 			var vf := pv.dot(f)
 			var lat := clampf(-vs / dt * mass * 0.25 * 0.35, -load_ * 1.15, load_ * 1.15)
+			if pit_t > 0.0:  # the tyres have let go
+				lat *= 0.10
 			slip = maxf(slip, absf(vs))
 			var lon := power * 0.25
 			if brake > 0.05 and not reversing:
@@ -392,11 +479,63 @@ func _physics_process(dt: float) -> void:
 	run_over(v)
 	if driver == null and linear_velocity.length() < 0.08 and angular_velocity.length() < 0.05 and ng >= 3 and not dead:
 		freeze = true
-	if hp < 130 and not dead or stall and (dead or hp < 360):
+	if hp < 130 and not dead or stall and (dead or hp < minf(360.0, full * 0.4)):
 		smoke_t -= dt
 		if smoke_t < 0:
 			smoke_t = 0.25
 			G.fx.emit("boomsmoke" if hp < 50 else "puff", to_global(Vector3(hi.x - 0.7, wc.y + 0.1, 0)), Vector3.UP, 1.4)
+# ---- the PIT
+func pit_try() -> void:
+	if speed() < 5.5:
+		return
+	for b in get_colliding_bodies():
+		if not (b is Car):
+			continue
+		var o: Car = b
+		if o.dead or o.police or o.driver == null or o.driver is Player or o.pit_t > 0.0 or o.speed() < 4.0:
+			continue
+		var f := global_basis.x
+		if f.dot(o.global_basis.x) < 0.72:
+			continue
+		var n := o.to_local(to_global(Vector3(hi.x, 0.5, 0)))  # my nose, seen from their car
+		var m := o.to_local(global_position)
+		var len_ := o.hi.x - o.lo.x
+		var s := signf(m.z)
+		if absf(m.z) < 0.45 or n.x > o.lo.x + len_ * 0.52 or n.x < o.lo.x - 0.7:
+			continue
+		var in_ := -s * (linear_velocity - o.linear_velocity).dot(o.global_basis.z)  # how hard it is being pushed across
+		var turn := -s * steer
+		if in_ > 0.35 or turn > 0.05:
+			o.pitted(s, self)
+			return
+func pitted(s: float, by: Car) -> void:
+	full = maxf(full, hp)
+	pit_by = by
+	pit_t = 2.3
+	pit_w = -s * randf_range(2.4, 3.0)
+	pitted_n += 1
+	throttle = 0.0
+	G.play("pit", global_position, 1.3, 1.0, 10.0)
+	for i in 4:
+		G.fx.emit("puff", (wheels[i].n as Node3D).global_position, Vector3.UP, 1.5)
+	apply_central_impulse(global_basis.z * -s * mass * 1.6)
+	G.game.pit(self, by)
+func pit_tick(dt: float) -> void:
+	pit_t -= dt
+	throttle = 0.0
+	brake = 0.12
+	var k := clampf(pit_t / 0.9, 0.0, 1.0)
+	angular_velocity.y = lerpf(angular_velocity.y, pit_w * k, 1.0 - exp(-7.0 * dt))
+	if randf() < dt * 16.0:
+		G.fx.emit("puff", (wheels[randi() % 4].n as Node3D).global_position, Vector3.UP, 1.2)
+	if pit_t <= 0.0 and not dead:
+		var need := pits if pits > 0 else 1 if mass < 1600.0 else 2
+		pit_by = null
+		stuck_t = 0.0
+		if pitted_n >= need:
+			floor_hp = 0.0
+			stall = true
+		damaged(full * (2.0 if pitted_n >= need else 0.8 / need), global_position)
 # somebody visible at the wheel
 func seat_crew(who: String) -> void:
 	if crew:
@@ -410,7 +549,21 @@ func seat_crew(who: String) -> void:
 func seat(P: Player) -> void:
 	seat_player(P)
 
+var hum: AudioStreamPlayer3D  # one engine note for cars other people drive
 func sound(_dt: float, slip: float, v: float) -> void:
+	if driver != null and not driver is Player:
+		if hum == null:
+			hum = AudioStreamPlayer3D.new()
+			hum.stream = G.looped(G.stream("v8_mid" if deep else "eng_mid"))
+			hum.unit_size = 7.0
+			add_child(hum)
+			hum.position = Vector3(1.4, 0.7, 0)
+			hum.play()
+		hum.volume_db = linear_to_db(0.25 + throttle * 0.3)
+		hum.pitch_scale = clampf(0.6 + rpm * 0.9, 0.4, 2.0) * lerpf(0.6, 1.0, G.slow)
+	elif hum:
+		hum.queue_free()
+		hum = null
 	if driver is Player and eng.size() == 3:
 		for i in 3:
 			var c := [0.05, 0.42, 0.85][i] as float
@@ -469,6 +622,8 @@ func run_over(v: float) -> void:
 	if sp < 2.6:
 		return
 	for n in G.world.people:
+		if police and not driver is Player or n.team == "cop" and n.ride == null and not driver is Player:
+			continue
 		if n.kind == "driver" and not driver is Player:  # their own wreck rolling on doesn't end the chase
 			continue
 		if n.ride == self or n.body.ragged or run_gap.get(n, -9.0) > G.now - 0.8:
@@ -493,7 +648,7 @@ func crash(o: Node) -> void:
 		return
 	G.play("crash", global_position, clampf(dv * 0.12, 0.2, 1.3), 1.0, 9.0, 0.15)
 	if dv > 3:
-		damaged(dv * dv * 1.3, global_position)
+		damaged(dv * dv * (0.6 if police else 1.3), global_position)  # push bars
 	if o is Car and dv > 2.5:
 		(o as Car).damaged(dv * 11.0, global_position)
 	if driver is Player:
@@ -506,6 +661,7 @@ func crash(o: Node) -> void:
 func damaged(d: float, _at: Vector3) -> void:
 	if dead:
 		return
+	full = maxf(full, hp)
 	hp = maxf(hp - d, floor_hp)
 	if hp <= 0.0 and stall:
 		dead = true

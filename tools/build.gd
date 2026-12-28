@@ -33,6 +33,24 @@ func _init() -> void:
 		var c: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(RAW + "clips.json"))
 		c.erase("clips")
 		keep("clips", c)
+	elif what == "gear":  # things to wear and new parts for the guns
+		var o: Dictionary = load("res://gen/models.res").d.duplicate()
+		var j := js("gear")
+		o.guns = o.guns.duplicate()
+		for n in j.meshes:
+			o.guns[n] = {"mesh": mesh(j.meshes[n], true), "half": Vector3.ZERO}
+		keep("models", o)
+	elif what == "cars":  # new cars on top of the ones that are there
+		var o: Dictionary = load("res://gen/models.res").d.duplicate()
+		var j := js("cars2")
+		o.cars = o.cars.duplicate()
+		o.cars.meta = o.cars.meta.duplicate()
+		for n in j.meta:
+			o.cars.meta[n] = j.meta[n]
+			o.cars.erase("CarD_" + n)
+		for n in j.meshes:
+			o.cars[n] = {"mesh": mesh(j.meshes[n], true), "half": Vector3.ZERO}
+		keep("models", o)
 	elif what == "models":
 		var o := {}
 		for k in ["guns", "cars", "pickups"]:

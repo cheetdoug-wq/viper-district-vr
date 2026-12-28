@@ -54,7 +54,7 @@ var full_auto := true
 var rounds_vis: Array = []
 
 func build() -> void:
-	D = Data.GUNS[id]
+	D = Data.tuned(id, {} if stock else G.save.fit.get(id, {}))
 	meta = G.models.guns.meta[id]
 	tube = meta.has("tube")
 	pumped = tube and not D.has("bolt_at")
@@ -67,6 +67,8 @@ func build() -> void:
 			var mi := MT.inst(G.mesh(id + ":" + p))
 			n.add_child(mi)
 			parts[p] = n
+	if D.get("ext", false):
+		longer(parts.mag.get_child(0), id)
 	if meta.has("mag"):
 		mag_home = vv(meta.mag)
 		parts.mag.position = mag_home
@@ -111,16 +113,36 @@ func build() -> void:
 	laser.visible = false
 	add_child(laser)
 	show_parts()
-	if D.has("zoom") and not stock:
+	glass()
+var scope: Node3D
+# the working telescope: built in, or the one you bolted on
+func glass() -> void:
+	var z: Dictionary = {} if stock else D.get("zoom", {})
+	if fit.get("sight", "") == "Acog" and Data.can_fit(id, "sight", "Acog"):
+		var k: float = D.get("sight_k", 0.85)
+		z = {"at": (D.sight as Vector3) + Vector3(-0.0785, 0.0505, 0) * k, "r": 0.0135 * k, "fov": 13.0}
+	if scope:
+		remove_child(scope)
+		scope.queue_free()
+		scope = null
+	if z.size():
 		scope = load("res://scripts/scope.gd").new()
 		add_child(scope)
-		scope.setup(self, D.zoom)
-var scope: Node3D
+		scope.setup(self, z)
+# an extended magazine is the same one drawn out at the bottom
+static func longer(mi: MeshInstance3D, g: String) -> void:
+	var d := vv(G.models.guns.meta[g].dir)
+	var bb: AABB = mi.mesh.get_aabb()
+	var top := -9.0
+	for i in 8:
+		top = maxf(top, bb.get_endpoint(i).dot(d))
+	var s := 0.32
+	mi.transform = Transform3D(Basis(Vector3.RIGHT + d * d.x * s, Vector3.UP + d * d.y * s, Vector3.BACK + d * d.z * s), -d * top * s)
 # sights, suppressor, grip, light and paint, as chosen in the armoury
 func redress() -> void:
 	for n in [self] + parts.values():
 		for c in n.get_children():
-			if String(c.name).begins_with("Att"):
+			if String(c.name).begins_with("Att") or String(c.name).begins_with("Charm"):
 				n.remove_child(c)
 				c.queue_free()
 	for n in parts:
@@ -128,14 +150,36 @@ func redress() -> void:
 			MT.dress(mi, true)
 	tip_x = 0.0
 	lamp = Vector3.ZERO
+	var had: int = D.mag
+	D = Data.tuned(id, G.save.fit.get(id, {}))
+	if D.mag != had and not revolving():
+		if parts.has("mag"):
+			parts.mag.get_child(0).transform = Transform3D()
+			if D.get("ext", false):
+				longer(parts.mag.get_child(0), id)
+		if mag_n >= 0:
+			mag_n = D.mag - 1
+	full_auto = true
 	outfit()
+	glass()
 func outfit() -> void:
 	fit = {} if stock else G.save.fit.get(id, {})
 	dress(self, parts, id, fit)
-	if fit.get("light", "") != "" and D.has("light"):
+	if fit.get("light", "") == "Light" and D.has("light"):
 		lamp = D.light + Vector3(0.034, -0.014, 0)
 	if fit.get("tip", "") != "" and D.has("tip"):
-		tip_x = 0.129 if D.tip == "SuppP" else 0.163
+		tip_x = {"on": 0.129 if D.tip == "SuppP" else 0.163, "CanS": 0.080, "Comp": 0.040, "Brake": 0.055, "Prong": 0.043}.get(fit.tip, 0.0)
+	quiet = tip_x > 0.0 and fit.tip in ["on", "CanS"]
+	grip_on = D.has("under") and G.clips.grips.has(fit.get("under", ""))
+	green = fit.get("light", "") == "LaserG" and D.has("light")
+	laser_c = Color(0.1, 1, 0.12, 0.6) if green else Color(1, 0.1, 0.08, 0.55)
+	if laser:
+		laser.material_override = MT.glow(laser_c)
+var quiet := false
+var grip_on := false  # a grip under the front that the hand closes round
+var green := false
+var laser_c := Color(1, 0.1, 0.08, 0.55)
+var rest_t := 0.0  # bipod standing on something
 static func dress(root: Node3D, pt: Dictionary, g: String, f: Dictionary) -> void:
 	var GD: Dictionary = Data.GUNS[g]
 	var add := func(n: String, at: Vector3, on: Node3D, k := 1.0):
@@ -157,11 +201,22 @@ static func dress(root: Node3D, pt: Dictionary, g: String, f: Dictionary) -> voi
 	elif GD.has("iron"):
 		add.call("Iron", GD.iron, root)
 	if GD.has("tip") and f.get("tip", "") != "":
-		add.call(GD.tip, GD.muzzle - Vector3(0.0155, 0, 0), root)
+		if f.tip == "on":
+			add.call(GD.tip, GD.muzzle - Vector3(0.0155, 0, 0), root)
+		else:
+			add.call(f.tip, GD.muzzle - Vector3(0.002, 0, 0), root, 0.86 if GD.tip == "SuppP" else 1.0)
 	if GD.has("under") and f.get("under", "") != "":
-		add.call(f.under, GD.under, root)
-	if GD.has("light") and f.get("light", "") != "":
+		add.call(f.under, GD.under + ({"Stop": Vector3(0.052, 0.0, 0), "Bipod": Vector3(0.080, 0.0, 0)}.get(f.under, Vector3.ZERO) as Vector3), root)
+	if GD.has("light") and f.get("light", "") == "LaserG":
+		add.call("LaserG", GD.light + Vector3(0, -0.011, 0), root)
+	elif GD.has("light") and f.get("light", "") != "":
 		add.call("Light", GD.light, root, 0.9)
+	if f.get("charm", "") != "" and G.models.guns.has("Charm:" + str(f.charm)):
+		var ch_ = load("res://scripts/charm.gd").new()
+		ch_.name = "Charm"
+		ch_.add_child(MT.inst(G.mesh("Charm:" + str(f.charm))))
+		root.add_child(ch_)
+		ch_.position = heel(g)
 	var p: int = clampi(int(f.get("paint", 0)), 0, Data.PAINT.size() - 1)
 	if p > 0:
 		var c: Color = Data.PAINT[p][1]
@@ -176,6 +231,27 @@ static func dress(root: Node3D, pt: Dictionary, g: String, f: Dictionary) -> voi
 							var e: Color = Data.PAINT[p][2]
 							q.set_shader_parameter("paint2", Vector4(e.r, e.g, e.b, 1.0))
 						mi.set_surface_override_material(i, MT.track(q))
+# the back edge at the bottom of the grip, where a lanyard goes
+static var heels := {}
+static func heel(g: String) -> Vector3:
+	if not heels.has(g):
+		var p: Vector3 = Data.GUNS[g].palm
+		var b := Vector3(p.x - 0.02, p.y - 0.05, 0)
+		var m: ArrayMesh = G.mesh(g + ":body")
+		var low := 9.0
+		var L: Array = []
+		for i in m.get_surface_count():
+			for v in (m.surface_get_arrays(i)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+				if v.x > p.x - 0.075 and v.x < p.x + 0.02 and v.y < p.y and v.y > p.y - 0.10:
+					L.append(v)
+					low = minf(low, v.y)
+		var x := 9.0
+		for v in L:
+			if v.y < low + 0.016 and v.x < x:
+				x = v.x
+				b = Vector3(v.x + 0.002, v.y, 0)
+		heels[g] = b
+	return heels[g]
 static func vv(a) -> Vector3:
 	return Vector3(a[0], a[1], a[2])
 func revolving() -> bool:
@@ -213,7 +289,7 @@ func offer(p: Transform3D, hand) -> Array:
 			var lo := mag_home - vv(meta.dir) * (0.046 if D.has("grip_mag") else 0.038)
 			var up := mag_home + vv(meta.dir) * (-0.035 if D.has("grip_mag") else 0.0)
 			var q := Geometry3D.get_closest_point_to_segment(l, lo, up)
-			L.append([l.distance_to(q) + (0.025 if D.has("grip_mag") else 0.012) + (0.0 if l.y < lo.y + 0.03 else 0.05), "mag", Transform3D(gb.inverse(), q)])
+			L.append([l.distance_to(q) + (0.025 if D.has("grip_mag") else 0.012) + (0.0 if l.y < lo.y + 0.03 else 0.05), "mag", Transform3D(gb.inverse(), mag_home + hand.mag_palm(id) if hand is Hand and hand.mag_palm(id) != Vector3.INF else q)])
 		if is_open:
 			var o: Vector3 = Vector3(D.muzzle.x * 0.6, -0.06, 0)
 			L.append([l.distance_to(o), "shut", Transform3D(gb.inverse(), o)])
@@ -221,7 +297,7 @@ func offer(p: Transform3D, hand) -> Array:
 			# slide your hand anywhere along the front
 			var r: Vector2 = D.run
 			fore.x = clampf(l.x, r.x - slide * slide_len, r.y - slide * slide_len)
-			if fit.get("under", "") != "" and D.has("under"):
+			if grip_on:
 				var u: Vector3 = D.under - Vector3(0, 0.043, 0)
 				if l.distance_to(u) < l.distance_to(fore) + 0.03:
 					fore = u
@@ -266,7 +342,7 @@ func released(h) -> void:
 		if not locked or slide < 0.92:
 			locked = false
 		if slide > 0.3:
-			G.play("slide_fwd" if D.mass < 2.0 else "bolt_fwd", global_position, 0.9)
+			G.play("slf_p" if D.mass < 2.0 else "slf_r", global_position, 0.9, heft())
 		if racked:
 			feed()
 		return
@@ -368,6 +444,10 @@ func pull() -> void:
 			cyc = 0.0
 var slow := -1.0  # the bolt working itself (easy reload)
 var spent := false  # an empty shell still in the chamber
+func feel() -> String:  # what its magazine sounds like
+	return "b" if id in ["Lmg", "Sniper", "Dmr"] else "p" if D.mass < 2.0 else "r"
+func heft() -> float:
+	return clampf(1.22 - float(D.mass) * (0.16 if D.mass < 2.0 else 0.05), 0.8, 1.12)
 func dry() -> void:
 	G.play("dry", global_position, 0.7)
 	cool = 0.2
@@ -382,7 +462,7 @@ func shoot() -> void:
 	var o := muzzle()
 	var d := global_basis.x.normalized()
 	var two := hands.size() > 1
-	var k: float = D.kick * ((0.38 if fit.get("under", "") != "" else 0.5) if two else 1.0) * (0.85 if tip_x > 0 else 1.0)
+	var k: float = D.kick * ((0.38 if grip_on else 0.45 if fit.get("under", "") == "Stop" else 0.5) if two else 1.0) * (0.22 if rest_t > 0.0 else 1.0)
 	rec_v += (3.1 if not D.has("bolt") or D.mass < 2 else 1.25) * k
 	back_v += 0.85 * k
 	rec_v = minf(rec_v, 12.0)
@@ -401,15 +481,19 @@ func shoot() -> void:
 			r.npc.tased()
 		G.fx.tracer(o, r.p)
 		return
-	if tip_x > 0.0:
-		G.play("supp", o, 1.0, 1.0 if D.mass < 2.0 else 0.8, 5.0)
+	if quiet:
+		var short: bool = fit.tip == "CanS"
+		G.play("supp", o, 1.15 if short else 1.0, (1.0 if D.mass < 2.0 else 0.8) * (1.1 if short else 1.0), 6.5 if short else 5.0)
 		G.fx.muzzle(o, d, 0.35)
-		G.world.noise(o, 13)
+		G.world.noise(o, 19 if short else 13)
 	else:
-		G.play(D.snd, o, 1.25, D.get("pitch", 1.0), 11.0)
-		G.fx.muzzle(o, d, 1.5 if D.get("pellets", 1) > 1 else 1.0)
-		G.world.noise(o, 45)
-	G.world.fire(o - d * 0.12, d, id, null)
+		var loud: bool = tip_x > 0.0 and fit.tip == "Brake"
+		G.play(D.snd, o, 1.4 if loud else 1.25, D.get("pitch", 1.0), 14.0 if loud else 11.0)
+		G.fx.muzzle(o, d, (1.5 if D.get("pellets", 1) > 1 else 1.0) * (0.3 if tip_x > 0.0 and fit.tip == "Prong" else 1.0))
+		G.world.noise(o, 60 if loud else 45)
+	if D.get("ammo", "") == "fire":
+		G.fx.dragon(o, d)
+	G.world.fire(o - d * 0.12, d, id, null, D)
 	if not revolving() and not pumped and not manual:
 		G.fx.casing(D.get("case", "case9"), Transform3D(global_basis, global_transform * (D.eject as Vector3)), global_basis * Vector3(randf_range(-0.4, 0.2), randf_range(1.2, 2.0), randf_range(1.6, 2.6)) + linear_velocity)
 func feed() -> void:
@@ -425,6 +509,8 @@ func take_mag(to_hand := true) -> Item:
 		return null
 	var m := Item.make("mag", id)
 	m.rounds = mag_n
+	if D.get("ext", false):
+		m.stretch()
 	G.world.add_child(m)
 	m.global_transform = global_transform * Transform3D(Basis(), parts.mag.position)
 	m.linear_velocity = linear_velocity + global_basis * (-vv(meta.dir)) * 1.6
@@ -460,7 +546,7 @@ func tick_pull(dt: float) -> void:
 	var x := clampf(d - 0.018, 0.0, float(meta.travel))
 	if x > 0.004 and pull_x <= 0.004:
 		h.buzz(0.6, 0.03)
-		G.play("mag_out", mag_xf().origin, 0.6, 1.15)
+		G.play("magt", mag_xf().origin, 0.8)
 	pull_x = x
 	parts.mag.position = mag_home - vv(meta.dir) * x
 	h.on_item = Transform3D(h.on_item.basis, h.on_item.origin)
@@ -472,7 +558,7 @@ func tick_pull(dt: float) -> void:
 		h.part = ""
 		m.linear_velocity = linear_velocity
 		h.take(m, "free", g)
-		G.play("mag_out", global_position, 0.9)
+		G.play("mago_" + feel(), global_position, 0.9)
 func button(h, which: int) -> void:
 	if h != main():
 		return
@@ -482,7 +568,7 @@ func button(h, which: int) -> void:
 	if tube:
 		if which == 1 and locked:
 			locked = false
-			G.play("slide_fwd", global_position, 1.0)
+			G.play("slf_p" if D.mass < 2.0 else "slf_r", global_position, 1.0, heft())
 			feed()
 			h.buzz(0.6, 0.05)
 		elif which == 1:
@@ -495,12 +581,12 @@ func button(h, which: int) -> void:
 				G.game.toast("Fresh cartridge: grab one off your belt")
 		elif mag_n >= 0:
 			take_mag()
-			G.play("mag_out", global_position, 1.0)
+			G.play("mago_" + feel(), global_position, 1.0)
 			h.buzz(0.5, 0.04)
 	else:
 		if locked:
 			locked = false
-			G.play("slide_fwd", global_position, 1.0)
+			G.play("slf_p" if D.mass < 2.0 else "slf_r", global_position, 1.0, heft())
 			feed()
 			h.buzz(0.6, 0.05)
 		elif D.auto:
@@ -580,7 +666,7 @@ func _process_parts(dt: float) -> void:
 			if slide > 0.93 and not racked:
 				racked = true
 				slide_hand.buzz(0.8, 0.04)
-				G.play("slide_back" if D.mass < 2.0 else "bolt_back", global_position, 1.0)
+				G.play("slb_p" if D.mass < 2.0 else "slb_r", global_position, 1.0, heft())
 				if chamber or spent:
 					chamber = false
 					spent = false
@@ -647,6 +733,16 @@ func _physics_process(dt: float) -> void:
 	super._physics_process(dt)
 	if not held():
 		return
+	rest_t = maxf(0.0, rest_t - dt)
+	if fit.get("under", "") == "Bipod" and D.has("under") and Engine.get_physics_frames() % 6 == 0:
+		var a := global_transform * ((D.under as Vector3) + Vector3(0.08, -0.03, 0))
+		if linear_velocity.distance_to(G.player.platform_vel()) < 0.5 and global_basis.y.y > 0.8 and G.world.ray(a, a - global_basis.y * 0.25, 1 | 32 | 64 | 128):
+			if rest_t <= 0.0:
+				G.play("magt", a, 0.6)
+				for q in hands:
+					q.buzz(0.4, 0.03)
+				G.game.hint("bipod", "Bipod down. It hardly kicks while the legs stand on something.")
+			rest_t = 0.2
 	if pulled and D.auto and full_auto and cool <= 0.0:
 		pull()
 	if ins:
@@ -796,7 +892,7 @@ func seat_mag() -> void:
 	mag_n = m.rounds
 	parts.mag.position = mag_home
 	parts.mag.visible = true
-	G.play("mag_in", global_position, 1.1)
+	G.play("magi_" + feel(), global_position, 1.1)
 	rec_v += 0.9  # the slap
 	for q in hands:
 		q.buzz(0.7, 0.05)
@@ -814,7 +910,7 @@ func seat_mag() -> void:
 	elif G.opts.easy_reload and not chamber:
 		locked = false
 		feed()
-		G.play("slide_fwd", global_position, 0.9)
+		G.play("slf_p" if D.mass < 2.0 else "slf_r", global_position, 0.9, heft())
 
 func show_parts() -> void:
 	if parts.has("mag"):
@@ -822,7 +918,7 @@ func show_parts() -> void:
 func _process(_dt: float) -> void:
 	var h: bool = held() and hands[0].part == "grip"
 	count.visible = h and G.opts.ammo
-	laser.visible = h and (G.opts.laser or (light_on >= 2 and lamp != Vector3.ZERO))
+	laser.visible = h and (G.opts.laser or green or (light_on >= 2 and lamp != Vector3.ZERO))
 	if count.visible:
 		var t := ("%d" % live()) if id != "Taser" else ("READY" if chamber else "EMPTY")
 		if not revolving() and id != "Taser":
@@ -836,7 +932,7 @@ func _process(_dt: float) -> void:
 			count.text = t
 			count.modulate = Color(1, 0.4, 0.3) if live() <= D.mag * 0.25 else Color(0.6, 0.95, 1.0)
 	if laser.visible:
-		var lo: Vector3 = lamp if light_on >= 2 and lamp != Vector3.ZERO else D.muzzle
+		var lo: Vector3 = D.light + Vector3(0.030, -0.011, 0) if green else lamp if light_on >= 2 and lamp != Vector3.ZERO else D.muzzle
 		var o := global_transform * lo
 		var r: Dictionary = G.world.ray(o, o + global_basis.x * 25.0, 1 | 2 | 4 | 32 | 64 | 128)
 		var L: float = o.distance_to(r.position) if r else 25.0

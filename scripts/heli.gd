@@ -20,7 +20,17 @@ var snd: AudioStreamPlayer3D
 var spin := 1.0
 var t := 0.0
 var down_t := 0.0
-var seat_at := Vector3(1.02, 2.10, 1.18)
+var seat_at := Vector3(0.74, 2.12, 0.86)
+const ROPE_AT := Vector3(0.72, 2.74, 1.36)  # the arm above the door
+var rope  # scripts/rope.gd
+var circle := Vector3.INF  # state "circle": round and round this spot
+var ring_r := 24.0
+var ring_h := 17.0
+var ring_a := 0.0
+var ring_v := 6.5
+var stops: Array = []  # state "fly": where to go next, the last one is where it hovers
+var evac := false  # waits on the ground for you
+var mates: Array = []  # officers sitting inside: [body, kind]
 var pilot: Body
 var cols: Array = []
 
@@ -31,6 +41,7 @@ func setup() -> Heli:
 	var H: Dictionary = load("res://gen/heli.res").d
 	add_child(MT.inst(H.Heli))
 	add_child(MT.inst(H.HeliIn))
+	add_child(MT.inst(H.HeliGlass))
 	rotor = Node3D.new()
 	add_child(rotor)
 	rotor.add_child(MT.inst(H.HeliRotor))
@@ -40,7 +51,7 @@ func setup() -> Heli:
 	tail.add_child(MT.inst(H.HeliTail))
 	disc = MeshInstance3D.new()
 	var q := QuadMesh.new()
-	q.size = Vector2(16.1, 16.1)
+	q.size = Vector2(11.9, 11.9)
 	disc.mesh = q
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -50,9 +61,9 @@ func setup() -> Heli:
 	m.albedo_color = Color(0.05, 0.05, 0.06, 0.5)
 	disc.material_override = m
 	disc.rotation.x = -PI / 2
-	disc.position.y = 4.5
+	disc.position.y = 3.62
 	add_child(disc)
-	for b in [[Vector3(4.6, 0.25, 2.3), Vector3(1.6, 0.70, 0)], [Vector3(1.6, 1.7, 2.6), Vector3(-1.0, 1.6, 0)], [Vector3(1.6, 1.4, 2.2), Vector3(3.2, 1.5, 0)], [Vector3(6.4, 0.7, 0.7), Vector3(-5.4, 1.9, 0)], [Vector3(4.8, 0.3, 2.4), Vector3(0.9, 2.6, 0)]]:
+	for b in [[Vector3(3.6, 0.95, 1.7), Vector3(0.7, 0.52, 0)], [Vector3(1.6, 1.9, 1.9), Vector3(-1.0, 1.95, 0)], [Vector3(1.7, 1.5, 1.7), Vector3(2.6, 1.7, 0)], [Vector3(6.2, 0.7, 0.7), Vector3(-5.0, 2.1, 0)], [Vector3(3.6, 0.5, 1.6), Vector3(0.6, 3.05, 0)], [Vector3(1.6, 1.7, 0.7), Vector3(0.7, 1.9, -0.55)]]:
 		var c := CollisionShape3D.new()
 		var s := BoxShape3D.new()
 		s.size = b[0]
@@ -66,7 +77,7 @@ func setup() -> Heli:
 	snd.unit_size = 9
 	snd.volume_db = -9
 	add_child(snd)
-	snd.position = Vector3(0, 3.6, 0)
+	snd.position = Vector3(0, 3.4, 0)
 	return self
 static func _disc_tex() -> ImageTexture:
 	var im := Image.create(128, 128, true, Image.FORMAT_RGBA8)
@@ -81,7 +92,7 @@ func _ready() -> void:
 	snd.play()
 	pose_pilot()
 func pose_pilot() -> void:
-	pilot.sit(Vector3(2.30, 2.22, -0.64), PI / 2)
+	pilot.sit(Vector3(2.02, 2.13, -0.42), PI / 2)
 
 # ---- the same few things a car offers whoever sits in it
 func point_vel(p: Vector3) -> Vector3:
@@ -92,8 +103,41 @@ func seat(P: Player) -> void:
 	P.global_rotation = Vector3.ZERO
 	P.origin.global_transform = s * P.seat_fix
 	P.velocity = Vector3.ZERO
-func grab(_h: Hand) -> bool:
+func grab(h: Hand) -> bool:
+	if rope and is_instance_valid(rope) and rider and rope.near(h.palm_goal().origin):
+		rope.mount(rider, h)
+		return true
 	return false
+# officers on the bench across from the door
+func seat_mates(kinds: Array) -> void:
+	for i in mini(kinds.size(), 2):
+		var b: Body = Body.new().setup("criminal", NPC.dress(kinds[i]), true)
+		add_child(b)
+		b.sit([Vector3(-0.18, 2.14, -0.42), Vector3(1.02, 2.14, -0.42)][i], [PI / 2, -PI / 2][i])
+		mates.append([b, kinds[i]])
+func drop_rope(ground: float) -> void:
+	rope = load("res://scripts/rope.gd").new().setup(self, ground)
+	add_child(rope)
+	G.play("rope_drop", to_global(ROPE_AT), 0.9)
+	rope_t = 0.0
+var rope_t := 0.0
+var sent := 0
+func rope_tick(dt: float) -> void:
+	if rope == null or not is_instance_valid(rope):
+		return
+	rope_t += dt
+	if sent < mates.size() and rope_t > 1.3 + sent * 1.5:
+		mates[sent][0].visible = false
+		rope.send(mates[sent][1], sent)
+		sent += 1
+	if rider and rope.ready_() and rope_t > 0.6:
+		for h in [rider.L, rider.R]:
+			if h.pressed("a") and not (h.item is Gun):
+				rope.mount(rider)
+				return
+	if state == "hover" and rider == null and sent >= mates.size() and not rope.busy() and not rope.gone:
+		rope.let_fall()
+		away()
 func unhold(_h: Hand) -> void:
 	pass
 func board(P: Player) -> void:
@@ -112,7 +156,7 @@ func leave() -> void:
 	rider = null
 	P.car = null
 	P.col.disabled = false
-	var p := to_global(Vector3(1.0, 0.0, 3.0))
+	var p := to_global(Vector3(0.75, 0.0, 2.3))
 	var y := P.head_yaw()
 	P.origin.global_transform = Transform3D(Basis(Vector3.UP, y - atan2(-(-P.cam.transform.basis.z).x, -(-P.cam.transform.basis.z).z)), P.origin.global_position)
 	P.teleport(Vector3(p.x, pad.y + 0.03, p.z), y)
@@ -131,13 +175,35 @@ func want_yaw() -> float:
 	# the right-hand door looks past the car; the nose stays 55 degrees off to the left of it
 	var d := chase.global_position - pos
 	return atan2(-d.z, d.x) + 0.96 if Vector2(d.x, d.z).length() > 2.0 else yaw
+var gap := 17.0  # how far behind the chase, and how high
+var hang := 13.0
+var face_to := Vector3.INF
+func fly_to(list: Array, look_ := Vector3.INF) -> void:
+	stops = list
+	face_to = look_
+	state = "fly"
+# the arm with the rope goes over the spot, not the middle of the cabin
+func hang_at(p: Vector3) -> Vector3:
+	var o := Basis(Vector3.UP, yaw) * Vector3(ROPE_AT.x, 0, ROPE_AT.z)
+	return Vector3(p.x - o.x, p.y, p.z - o.z)
+func circle_at(c: Vector3, r: float, h: float, v := 6.5) -> void:
+	circle = c
+	ring_r = r
+	ring_h = h
+	ring_v = v
+	ring_a = atan2(pos.z - c.z, pos.x - c.x)
+	state = "circle"
+# a clear street to come in over: straight above the spot
+func away(from := Vector3.INF) -> void:
+	pad = pos if from == Vector3.INF else from
+	state = "up"
 func bring_down(at: Vector3) -> void:
 	pad = at
 	state = "bring"
 func roofs(p: Vector3) -> float:
 	# how high the houses under p and just ahead go
 	var top := 0.0
-	for o in [Vector3.ZERO, Vector3(9, 0, 0), Vector3(-9, 0, 0), Vector3(0, 0, 9), Vector3(0, 0, -9)]:
+	for o in [Vector3.ZERO, Vector3(7, 0, 0), Vector3(-7, 0, 0), Vector3(0, 0, 7), Vector3(0, 0, -7)]:
 		var h: Dictionary = G.world.ray(p + o + Vector3.UP * 60.0, p + o + Vector3.DOWN * 60.0, 1, [get_rid()])
 		if h:
 			top = maxf(top, h.position.y)
@@ -158,13 +224,16 @@ func _physics_process(dt: float) -> void:
 	match state:
 		"follow", "away":
 			if chase == null or not is_instance_valid(chase):
-				goal = pos + Vector3.UP
+				goal = pos + global_basis.x * 24.0 + Vector3.UP * 2.0  # home it goes
+				if rider == null and pos.distance_to(G.player.global_position) > 170.0:
+					queue_free()
+					return
 			else:
 				var c := chase.global_position
 				if trail.is_empty() or trail[trail.size() - 1].distance_to(c) > 2.0:
 					trail.append(c)
 				# stay a few houses behind, over the street it drove down
-				var back := 17.0 if state == "follow" else 26.0
+				var back := gap if state == "follow" else 26.0
 				var left := back
 				var p := c
 				var i := trail.size() - 1
@@ -182,15 +251,52 @@ func _physics_process(dt: float) -> void:
 				if room_t <= 0.0:
 					room_t = 0.12
 					room = Vector3.ZERO
-					var q := pos + Vector3.UP * 4.4 + linear_velocity * 0.35
+					var q := pos + Vector3.UP * 3.6 + linear_velocity * 0.35
 					for a in 8:
 						var o := Vector3(cos(a * TAU / 8), 0, sin(a * TAU / 8))
-						var h: Dictionary = G.world.ray(q, q + o * 12.0, 1, [get_rid()])
+						var h: Dictionary = G.world.ray(q, q + o * 9.6, 1, [get_rid()])
 						if h:
-							room -= o * maxf(0.0, 11.2 - q.distance_to(h.position))
+							room -= o * maxf(0.0, 8.8 - q.distance_to(h.position))
 				shove = shove.lerp((room * 1.6).limit_length(6.0), 1.0 - exp(-4.0 * dt))
-				goal = Vector3(p.x, 13.0 if state == "follow" else 27.0, p.z) + shove
+				goal = Vector3(p.x, hang if state == "follow" else 27.0, p.z) + shove
 				wy = want_yaw()
+		"fly":  # over the roofs to the next stop, then hang there
+			var last_ := stops.size() == 1
+			var to: Vector3 = stops[0] - pos
+			var flat := Vector3(to.x, 0, to.z)
+			if roof_t <= 0.0:
+				roof_t = 0.3
+				roof = maxf(roofs(pos), roofs(pos + flat.limit_length(12.0)))
+			var tip = hang_at(stops[0]) if last_ and flat.length() < 14.0 else stops[0]
+			to = tip - pos
+			goal = Vector3(tip.x, maxf(tip.y, roof + 5.0) if flat.length() > 3.0 else tip.y, tip.z)
+			if pos.y < roof + 4.0 and flat.length() > 3.0:
+				goal = Vector3(pos.x, goal.y, pos.z)
+			top_v = 17.0 if not last_ or flat.length() > 16.0 else 9.0
+			if flat.length() > 7.0:
+				wy = atan2(-to.z, to.x)
+			elif last_ and face_to != Vector3.INF:  # door towards it
+				wy = atan2(-(face_to - pos).z, (face_to - pos).x) + PI / 2
+			if not last_ and flat.length() < 9.0:
+				stops.pop_front()
+			elif last_ and to.length() < 0.8 and linear_velocity.length() < 0.8:
+				state = "hover"
+				G.game.heli_hover()
+		"hover":
+			rope_tick(dt)
+			goal = hang_at(stops[0])
+			top_v = 3.0
+			if face_to != Vector3.INF:
+				wy = atan2(-(face_to - pos).z, (face_to - pos).x) + PI / 2
+		"circle":  # the door side always looks in
+			ring_a += ring_v / ring_r * dt
+			goal = Vector3(circle.x + cos(ring_a) * ring_r, circle.y + ring_h, circle.z + sin(ring_a) * ring_r)
+			if roof_t <= 0.0:
+				roof_t = 0.3
+				roof = roofs(goal)
+			goal.y = maxf(goal.y, roof + 5.0)
+			top_v = 14.0
+			wy = atan2(-(circle - pos).z, (circle - pos).x) + PI / 2 - 0.12
 		"bring":
 			var to := pad - pos
 			to.y = 0
@@ -216,11 +322,25 @@ func _physics_process(dt: float) -> void:
 				down_t = 0
 				linear_velocity = Vector3.ZERO
 				G.play("thud", pos, 1.0, 0.7)
+				if evac:
+					collision_layer = 1
 				G.game.heli_landed()
 		"down":
 			goal = pos
 			down_t += dt
-			if rider:
+			if evac:
+				var P: Player = G.player
+				if rider == null and P.alive and P.car == null and P.global_position.distance_to(to_global(Vector3(0.75, 0.0, 1.7))) < 1.7:
+					G.game.hint("evac", "Grab the door frame or press A to get in.")
+					for h in [P.L, P.R]:
+						if h.pressed("a") and not (h.item is Gun) or h.closed and h.empty() and h.palm_goal().origin.distance_to(to_global(Vector3(0.72, 1.8, 0.95))) < 0.95:
+							collision_layer = 0
+							board(P)
+							evac = false
+							state = "up"
+							G.game.aboard()
+							break
+			elif rider:
 				for h in [rider.L, rider.R]:
 					if h.pressed("a") and not (h.item is Gun) or down_t > 6.0:
 						leave()
@@ -237,7 +357,7 @@ func _physics_process(dt: float) -> void:
 	var was := linear_velocity
 	if state != "down":
 		var lead := Vector3.ZERO
-		if state in ["follow", "away"]:  # match the speed of the spot it is holding on to
+		if state in ["follow", "away", "circle"]:  # match the speed of the spot it is holding on to
 			lead = (goal - goal0) / maxf(dt, 0.0001) if goal0 != Vector3.INF else Vector3.ZERO
 			ease_v = ease_v.lerp(lead.limit_length(22.0), 1.0 - exp(-5.0 * dt))
 			lead = ease_v

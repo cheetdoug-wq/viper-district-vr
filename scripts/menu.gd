@@ -1,5 +1,6 @@
 class_name Menu
 extends Panel3D
+const Gear := preload("res://scripts/gear.gd")
 # The game menu: missions, sandbox, armoury, settings, calibration.
 const TABS := [["missions", "Missions"], ["sandbox", "Sandbox"], ["armoury", "Armoury"], ["settings", "Settings"], ["calibrate", "Calibrate"]]
 const TOP := 104.0
@@ -443,50 +444,91 @@ func swatch(c, c2, x: float, y: float, on: bool, f: Callable, w := 58.0) -> void
 		flat(b, w * 0.5, 12, w * 0.5 - 12, 34, box((c2 as Color).linear_to_srgb(), 6, 0))
 	if c == null:
 		text(b, "–", 0, 10, 26, TXT, true, w, HORIZONTAL_ALIGNMENT_CENTER)
-# a gun on the bench: sights, muzzle, grip, light, paint. The real thing turns next to the screen
+# a list of things down the side, what you can pick for one of them as cards
+var shelf := {}  # which list is open, per page
+func shelves(at: String, L: Array) -> String:
+	var cur := str(shelf.get(at, L[0][0]))
+	if not L.any(func(q): return q[0] == cur):
+		cur = L[0][0]
+	for i in L.size():
+		var q: Array = L[i]
+		var on: bool = q[0] == cur
+		var b := button(q[1], func(): shelf[at] = q[0]; draw(), 23, 212, 56)
+		skin(b, Color(0.105, 0.300, 0.680) if on else DEEP, Color(0.100, 0.200, 0.380), 12, BLUE if on else EDGE)
+		put(b, 0, 62 + i * 63, 212, 56)
+	return cur
+# rows: [id, name, price, what it does]
+func cards(rows: Array, cur: String, key: String, pick: Callable) -> void:
+	for i in rows.size():
+		var o: Array = rows[i]
+		var on: bool = o[0] == cur
+		var price: int = o[2] if o.size() > 2 else 0
+		var own: bool = price == 0 or G.opts.unlock or key + o[0] in G.save.own
+		var x := 232.0 + (i % 3) * 274
+		var y := 62.0 + (i / 3) * 172
+		var b := button("", func(): pick.call(o[0], price, o[1]), 22, 264, 162)
+		skin(b, Color(0.105, 0.300, 0.680) if on else CARD, Color(0.100, 0.200, 0.380), 14, BLUE if on else EDGE)
+		b.disabled = not own and int(G.save.cash) < price
+		put(b, x, y, 264, 162)
+		var im := pic(o[4]) if o.size() > 4 else null
+		if im:
+			image(im, 154, 44, 100, 96, b)
+		text(b, o[1], 14, 8, 23, TXT, true, 240).clip_text = true
+		var p := para(o[3] if o.size() > 3 else "", 14, 40, 140 if im else 236, 17, Color(0.80, 0.87, 0.97) if on else DIM, b)
+		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		text(b, "On" if on else "Yours" if own else "$%d" % price, 14, 130, 20, TXT if on else GREEN if own else GOLD, true)
+# a gun on the bench. The real thing turns next to the screen
 func p_bench() -> void:
 	var g := bench
 	var D: Dictionary = Data.GUNS[g]
 	var f: Dictionary = G.save.fit.get(g, {})
 	text(main, D.label, 0, 0, 40, TXT, true)
-	var y := 62.0
-	for slot in [["sight", "Sights"], ["tip", "Muzzle"], ["under", "Front grip"], ["light", "Light"]]:
-		if not D.has(slot[0]):
-			continue
-		text(main, slot[1], 0, y + 20, 24, DIM)
-		var x := 170.0
-		for o in Data.FIT[slot[0]]:
-			var on: bool = f.get(slot[0], "") == o[0]
-			var own: bool = o[2] == 0 or G.opts.unlock or ("%s:%s:%s" % [g, slot[0], o[0]]) in G.save.own
-			var b := button(o[1] if own else "%s  $%d" % [o[1], o[2]], func(): G.game.fit_gun(g, slot[0], o[0], o[2], o[1]), 22, 270, 66)
-			skin(b, Color(0.105, 0.300, 0.680) if on else CARD, Color(0.100, 0.200, 0.380), 14, BLUE if on else EDGE)
-			b.disabled = not own and int(G.save.cash) < o[2]
-			put(b, x, y, 270, 66)
-			x += 280
-		y += 80
-	text(main, "Finish", 0, y + 20, 24, DIM)
-	var cur := int(f.get("paint", 0))
-	for i in Data.PAINT.size():
-		var p: Array = Data.PAINT[i]
-		swatch(p[1], p[2], 170.0 + (i % 7) * 92, y + (i / 7) * 68, cur == i, func(): G.game.fit_gun(g, "paint", i, 0, p[0]), 82)
-	text(main, Data.PAINT[cur][0], 830, y + 20, 26, GOLD, true)
+	var L: Array = []
+	for q in [["sight", "Sights"], ["tip", "Muzzle"], ["under", "Front grip"], ["light", "Light, laser"], ["mag", "Magazine"], ["trig", "Trigger"], ["ammo", "Ammo"], ["charm", "Charm"]]:
+		if Data.FIT[q[0]].any(func(o): return o[0] != "" and Data.can_fit(g, q[0], o[0])):
+			L.append(q)
+	L.append(["paint", "Finish"])
+	var cur := shelves("gun", L)
+	if cur == "paint":
+		var c := int(f.get("paint", 0))
+		for i in Data.PAINT.size():
+			var p: Array = Data.PAINT[i]
+			swatch(p[1], p[2], 232.0 + (i % 8) * 100, 62 + (i / 8) * 76, c == i, func(): G.game.fit_gun(g, "paint", i, 0, p[0]), 90)
+		text(main, Data.PAINT[c][0], 232, 62 + ((Data.PAINT.size() + 7) / 8) * 76 + 8, 28, GOLD, true)
+	else:
+		var R: Array = []
+		for o in Data.FIT[cur]:
+			if o[0] == "" or Data.can_fit(g, cur, o[0]):
+				var inf: String = Data.FIT_INFO.get(o[0], "")
+				if cur == "ammo" and o[0] == "less" and Data.shells(g):
+					inf = "Beanbags. Knocks them down, they give up"
+				R.append([o[0], "Beanbag" if cur == "ammo" and o[0] == "less" and Data.shells(g) else o[1], o[2], inf, {"on": "g_" + str(D.get("tip", "Supp")), "charm": "g_C_" + o[0]}.get(cur if cur == "charm" else o[0], "g_" + o[0])])
+		cards(R, str(f.get(cur, "")), "%s:%s:" % [g, cur], func(id, price, l): G.game.fit_gun(g, cur, id, price, l))
 	put(button("Back", func(): bench = ""; draw(), 26, 200, 62), 0, 646, 200, 62)
 	put(button("Strip it back", func(): G.save.fit.erase(g); G.write(); G.game.refit(g); draw(), 24, 220, 62), 214, 646, 220, 62)
+	var T := Data.tuned(g, f)
+	bar(main, "Damage", T.dmg * T.get("pellets", 1) / 165.0, 470, 662, 250)
+	bar(main, "Holds", sqrt(T.mag / 100.0), 470, 690, 250)
+	bar(main, "Speed", 0.085 / T.rate, 770, 662, 250)
+	bar(main, "Kick", T.kick / 3.0, 770, 690, 250)
 func p_officer() -> void:
 	text(main, "Your officer", 0, 0, 40, TXT, true)
-	var y := 74.0
-	for k in Data.LOOK:
-		var L: Array = Data.LOOK[k][1]
-		var cur := clampi(int(G.save.look.get(k, 0)), 0, L.size() - 1)
-		text(main, Data.LOOK[k][0], 0, y + 14, 25, TXT)
+	var cur := shelves("officer", [["head", "Headgear"], ["face", "Face"], ["vt", "Vest"], ["patch", "Patch"], ["ride", "Your cruiser"], ["uni", "Uniform"], ["vest", "Gear colour"], ["glove", "Gloves"], ["skin", "Skin"]])
+	if Data.LOOK.has(cur):
+		var L: Array = Data.LOOK[cur][1]
+		var on := clampi(int(G.save.look.get(cur, 0)), 0, L.size() - 1)
 		for i in L.size():
 			var c = L[i][1]
-			if k == "skin":
+			if cur == "skin":
 				var s: Color = c if c != null else Color(1, 1, 1)
 				c = Color(0.46 * s.r, 0.25 * s.g, 0.17 * s.b)
-			swatch(c, null, 210.0 + i * 92, y, cur == i, func(): G.save.look[k] = i; G.write(); G.player.body.wear(G.save.look); G.game.rewear(); draw(), 82)
-		text(main, L[cur][0], 970, y + 14, 25, GOLD, true)
-		y += 96
+			swatch(c, null, 232.0 + (i % 8) * 100, 62, on == i, func(): G.game.wear_it(cur, i, 0, ""), 90)
+		text(main, L[on][0], 232, 146, 28, GOLD, true)
+	else:
+		var R: Array = []
+		for o in {"head": Gear.HEAD, "face": Gear.FACE, "vt": Gear.VEST, "patch": Gear.PATCH, "ride": Gear.RIDE}[cur]:
+			R.append([o[0], o[1], o[2] if o.size() > 2 else 0, o[3] if o.size() > 3 else "", ("c_Police" if o[0] == "" else "c_" + o[0]) if cur == "ride" else "g_" + o[0]])
+		cards(R, str(G.save.look.get(cur, "")), "wear:%s:" % cur, func(id, price, l): G.game.wear_it(cur, id, price, l))
 	put(button("Back", func(): bench = ""; draw(), 26, 200, 62), 0, 646, 200, 62)
 
 # ---- calibration

@@ -72,6 +72,8 @@ func ok(c, what: String) -> void:
 		bad += 1
 # drawing is switched off while the game plays, and back on for the last frames before a picture
 func shot(n: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
 	RenderingServer.render_loop_enabled = true
 	for i in 4:
 		await get_tree().process_frame

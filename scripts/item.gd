@@ -99,6 +99,8 @@ func _build() -> void:
 	_shape(half.max(Vector3.ONE * 0.008), c if kind in ["melee", "tool", "mag"] else Vector3.ZERO)
 	_phys(m)
 
+func stretch() -> void:  # an extended magazine
+	Gun.longer(find_children("*", "MeshInstance3D", true, false)[0], id)
 func prop(mesh: Mesh, h: Vector3, what: String) -> Item:
 	kind = "prop"
 	id = what
@@ -150,7 +152,7 @@ func _bump(o: Node) -> void:
 	elif big or kind == "gib":
 		n = "thud"
 	elif kind in ["mag", "loader"]:
-		n = "mag_out"
+		n = "magt"
 	G.play(n, global_position, clampf(v * 0.13 * (0.6 + minf(1.0, mass)), 0.12, 0.9), 1.0 if mass > 1.5 else 1.25, 3.0, 0.05)
 	for h in hands:
 		h.buzz(clampf(v * 0.09, 0.1, 0.8), 0.03)
@@ -183,7 +185,10 @@ func offer(p: Transform3D, hand) -> Array:
 	if kind == "mag":
 		# always taken by the low end, right way up, so it lines up with the well
 		var lo: Vector3 = -Gun.vv(G.models.guns.meta[id].dir) * minf(half.y * 0.55, 0.05) if id != "Taser" else Vector3.ZERO
-		return [l.origin.distance_to(l.origin.clamp(c - half, c + half)), "free", Transform3D(Basis(Vector3(0, 0, -1), Vector3.UP, Vector3.RIGHT).inverse(), lo)]
+		var mp: Vector3 = hand.mag_palm(id) if hand is Hand else Vector3.INF
+		return [l.origin.distance_to(l.origin.clamp(c - half, c + half)), "free", Transform3D(Basis(Vector3(0, 0, -1), Vector3.UP, Vector3.RIGHT).inverse(), mp if mp != Vector3.INF else lo)]
+	if kind in ["shell", "loader"] and hand is Hand and hand.mag_palm("Ammo:" + kind) != Vector3.INF:
+		return [l.origin.distance_to(l.origin.clamp(c - half, c + half)), "free", Transform3D(Basis(Vector3(0, 0, -1), Vector3.UP, Vector3.RIGHT).inverse(), hand.mag_palm("Ammo:" + kind))]
 	var s := l.origin.clamp(c - half, c + half)
 	return [s.distance_to(l.origin), "free", Transform3D(l.basis.orthonormalized(), s)]
 func grabbed(h, _part: String) -> void:
@@ -376,7 +381,11 @@ func flying() -> void:
 		return
 
 # ---- using it
+static var hot: Array = []  # lit things people run away from
 func ignite() -> void:
+	hot.append(self)
+	if hot.size() > 8:
+		hot.pop_front()
 	arm_t = 0.0
 	set_physics_process(true)
 	if id == "Molotov":

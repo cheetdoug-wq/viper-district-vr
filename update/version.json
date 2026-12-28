@@ -1,23 +1,28 @@
 {
- "version": "4.0.2",
- "build": 8,
+ "version": "4.1",
+ "build": 9,
  "base": 4,
- "notes": "Hands close properly round every gun. Keep shooting an arm, leg or head and it comes off, with any gun, and wounds pump blood.",
+ "notes": "Hold the magazine for real, helicopter raids with a rope, seven missions, new cars and PITs, gear and gun parts that do something, more surrenders, slower shooters, new skies.",
  "parts": [
   {
-   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b8/patch0.pck",
-   "sha256": "0890443d6faa8cb990c09acfcaeb50662f70f816fc81c680501fb71c5c0177b9",
-   "size": 92632692
+   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b9/patch0.pck",
+   "sha256": "0d6d2edf8b144ccf763be316210b84e1314726ec4d6d5c015e0b0572bba38a36",
+   "size": 94111952
   },
   {
-   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b8/patch1.pck",
-   "sha256": "a90cd243276e75aed7bb5149c393ebed395dd0bd74856403c73d4dfa49d4805b",
-   "size": 70728832
+   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b9/patch1.pck",
+   "sha256": "231c12d1e1dbc642684afef8dc74d32819a6c954c4f93b42b92f5ad22a12f957",
+   "size": 88568260
   },
   {
-   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b8/patch2.pck",
-   "sha256": "0456af85a971e9a8e1910fb87a6992ab4a8e521476b4d8a92a6148df65408ffb",
-   "size": 34345252
+   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b9/patch2.pck",
+   "sha256": "a9092ad371c935adfcf11861fcc4c82659f2ca606a779f1f0484b9b7360e272d",
+   "size": 82797340
+  },
+  {
+   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b9/patch3.pck",
+   "sha256": "6af555063bef234b8ad66735683222f141bb83cc1f2d9996e08017bb842e4cb6",
+   "size": 34470720
   }
  ],
  "apk": "https://github.com/cheetdoug-wq/viper-district-vr/raw/main/ViperDistrictVR.apk",

@@ -1,6 +1,7 @@
 class_name Hand
 extends Node3D
 const MT := preload("res://scripts/paint.gd")
+const Gear := preload("res://scripts/gear.gd")
 # One VR hand. Empty hands are solid; holding ones stick to what they hold. Palm frame: -Z where you point, +Y up, +X right.
 var side := 1  # 0 left, 1 right
 var P: Player
@@ -131,6 +132,10 @@ static func xf_of(d: Dictionary) -> Transform3D:
 	return Transform3D(Basis(Quaternion(d.q[0], d.q[1], d.q[2], d.q[3]).normalized()), Vector3(d.p[0], d.p[1], d.p[2]))
 # the fitted hold for this hand on this gun, or empty
 func hold_of() -> Dictionary:
+	if item and is_instance_valid(item):  # a magazine, loose or in the gun, a shell or a speedloader
+		var mk: String = item.id if item is Gun and part in ["mag", "insert"] or item is Item and item.kind == "mag" else "Ammo:" + item.kind if item is Item and item.kind in ["shell", "loader"] else ""
+		if mk != "":
+			return mag_hold(mk, side)
 	if not (item is Gun) or not part in ["grip", "fore"]:
 		return {}
 	var g: Dictionary = G.clips.grips.get(item.id, {})
@@ -141,12 +146,26 @@ func hold_of() -> Dictionary:
 	if not g.has(k):
 		return {}
 	return {"xf": xf_of(g[k]), "f": g[m + ("rf" if part == "grip" else "lf")]}
+static func mag_hold(id: String, sd: int) -> Dictionary:
+	var g: Dictionary = G.clips.grips.get(id, {})
+	var m := "m" if sd == 1 else ""
+	return {"xf": xf_of(g[m + "mg"]), "f": g[m + "mgf"]} if g.has(m + "mg") else {}
+# where the palm goes on a magazine, as a point in the magazine's own space
+func mag_palm(id: String) -> Vector3:
+	var q := mag_hold(id, side)
+	return (q.xf * K.affine_inverse()).origin if q.size() else Vector3.INF
 func on_grip() -> bool:
-	return item.fit.get("under", "") != "" and item.D.has("under") and on_item.origin.distance_to(item.D.under - Vector3(0, 0.043, 0)) < 0.004
+	return item.grip_on and on_item.origin.distance_to(item.D.under - Vector3(0, 0.043, 0)) < 0.004
 func bone_goal() -> Transform3D:
 	var q := hold_of()
 	if q.size():
 		var t: Transform3D = q.xf
+		if item is Gun and part in ["mag", "insert"]:
+			var gn: Gun = item
+			if gn.D.has("grip_mag"):  # the grip swallows most of it: the hand slides down to the floor plate
+				var out_: float = gn.pull_x if part == "mag" else (1.0 - gn.ins_s) * float(gn.meta.travel)
+				t.origin -= Gun.vv(gn.meta.dir) * clampf(0.052 - out_, 0.0, 0.038)
+			return gn.mag_xf() * t
 		if part == "fore":
 			if on_grip():
 				t.origin += item.D.under
@@ -330,6 +349,15 @@ func try_grab() -> void:
 	if not empty():
 		return
 	var p := palm_goal()
+	if Gear.has("head", "H_Nvg") and p.origin.distance_to(P.eye() + P.cam.global_basis * Vector3(0, 0.07, -0.09)) < 0.15:
+		G.world.see_dark(not G.world.dark_eyes)
+		buzz(0.6, 0.05)
+		G.play("magt", p.origin, 0.5, 1.4)
+		return
+	if P.line:
+		if P.line.near(p.origin):
+			P.line.hold(self)
+		return
 	if P.car:
 		if P.car.grab(self):
 			return

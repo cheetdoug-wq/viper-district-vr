@@ -1,5 +1,6 @@
 extends Node3D
 const MT := preload("res://scripts/paint.gd")
+const Gear := preload("res://scripts/gear.gd")
 # The loaded map: geometry, collision, walking paths, doors, loose things, people, cars, and every ray and bullet.
 var people: Array = []
 var doors: Array = []
@@ -62,9 +63,18 @@ func load_map(n: String) -> void:
 	MT.set_volume(data.vol)
 	var tree := get_tree()
 	await tree.process_frame
-	for k in [["g_sky", M.sky], ["g_low", M.low], ["g_fog", Vector4(M.fog.x, M.fog.y, M.fog.z, M.fog_d)], ["g_power", M.power], ["g_wet", M.get("wet", 0.0)]]:
+	for k in [["g_sky", M.sky], ["g_low", M.low], ["g_fog", Vector4(M.fog.x, M.fog.y, M.fog.z, maxf(M.fog_d, 0.00001) * (-1.0 if dark_eyes else 1.0))], ["g_power", M.power], ["g_wet", M.get("wet", 0.0)]]:
 		RenderingServer.global_shader_parameter_set(k[0], k[1])
-	sky_m.set_shader_parameter("city", float(M.city))
+	var bk: Array = Data.BACK.get(n, [])
+	sky_m.set_shader_parameter("city", 1.0 if bk.size() else 0.0)
+	if bk.size():
+		sky_m.set_shader_parameter("pano", load("res://tex/Pano_%s.png" % bk[0]))
+		sky_m.set_shader_parameter("clouds", load("res://tex/Cloud_%s.png" % bk[1]))
+		sky_m.set_shader_parameter("span", Vector2(-32, 12) if bk[0] == "high" else Vector2(-6, 24))
+		sky_m.set_shader_parameter("turn", 0.75 - atan2(M.sun.x, -M.sun.z) / TAU - 0.5)  # its bright side towards our sun
+		sky_m.set_shader_parameter("night", bk[2])
+		sky_m.set_shader_parameter("deep", bk[3])
+		sky_m.set_shader_parameter("land", bk[4] if bk.size() > 4 else Vector3.ONE)
 	sky_m.set_shader_parameter("moon", M.sun)
 	sky_m.set_shader_parameter("moon_c", M.sun_c)
 	statics = Node3D.new()
@@ -111,10 +121,19 @@ func load_map(n: String) -> void:
 		it.global_transform = Transform3D(Basis(Vector3.UP, d[4]), Vector3(d[1], d[2] + 0.01, d[3]))
 	for p in data.picks:
 		spawn_pick(p[0], Vector3(p[1], p[2], p[3]), p[4])
-	for c in data.cars:
-		var k: String = c[0]
+	var mine := -1  # the cruiser next to where you start is your own
+	var md := 40.0
+	for i in data.cars.size():
+		var q: Array = data.cars[i]
+		var e := Vector3(q[1], q[2], q[3]).distance_to(Gun.vv(data.spawn.police[0]))
+		if q[0] == "Police" and e < md:
+			md = e
+			mine = i
+	for ci in data.cars.size():
+		var c: Array = data.cars[ci]
+		var k: String = "ride" if ci == mine else c[0]
 		if k.begins_with("Sedan"):  # a street full of different cars, the same ones every time
-			var pool := ["SedanGreen", "Wagon", "SedanSilver", "Pickup", "SedanRed", "SedanBlack", "SedanGreen", "SedanSilver"]
+			var pool := ["SedanGreen", "Wagon", "SedanSilver", "Pickup", "SedanRed", "SedanBlack", "Coupe", "SedanSilver", "Muscle", "GWagon"]
 			k = pool[absi(int(c[1] * 7.0 + c[3] * 3.0) + n.length()) % pool.size()]
 		spawn_car(k, Vector3(c[1], c[2] + 0.03, c[3]), c[4])
 	await tree.process_frame
@@ -152,8 +171,22 @@ func spawn_pick(n: String, at: Vector3, y := 0.0) -> Item:
 	it.global_transform = Transform3D(Basis(Vector3.UP, y), at + Vector3.UP * (it.half.y + 0.01))
 	it.sleeping = true
 	return it
+# night vision: the sign on the fog tells every shader to turn the picture up and green
+var dark_eyes := false
+func see_dark(on: bool) -> void:
+	if on == dark_eyes:
+		return
+	dark_eyes = on
+	var M: Dictionary = Data.MAPS[name_]
+	RenderingServer.global_shader_parameter_set("g_fog", Vector4(M.fog.x, M.fog.y, M.fog.z, maxf(M.fog_d, 0.00001) * (-1.0 if on else 1.0)))
+	G.ui("beep" if on else "ui_back", 0.4)
+# "ride" is the cruiser you picked for yourself
 func spawn_car(k: String, at: Vector3, y: float) -> Car:
-	var c := Car.new().setup(k)
+	var c := Car.new()
+	if k == "ride":
+		k = Gear.ride()
+		c.badge = true
+	c.setup(k)
 	add_child(c)
 	c.global_transform = Transform3D(Basis(Vector3.UP, y), at)
 	c.home = c.global_transform
@@ -241,8 +274,9 @@ func bullet(o: Vector3, d: Vector3, far: float, who, fat := 0.0, skip: Array = [
 			if t < out.l:
 				out = {"p": pr[0], "l": t, "player": true, "head": pr[1].distance_to(P.eye()) < 0.12}
 	return out
-func fire(o: Vector3, d: Vector3, gun: String, who) -> void:
-	var D: Dictionary = Data.GUNS[gun]
+func fire(o: Vector3, d: Vector3, gun: String, who, T := {}) -> void:
+	var D: Dictionary = T if T else Data.GUNS[gun]
+	var am: String = D.get("ammo", "")
 	var n: int = D.get("pellets", 1)
 	var groups := {}
 	var right := d.cross(Vector3.UP).normalized() if absf(d.y) < 0.98 else Vector3.RIGHT
@@ -280,7 +314,7 @@ func fire(o: Vector3, d: Vector3, gun: String, who) -> void:
 					continue
 			elif h.has("player"):
 				if not (who is NPC and who.team == "cop"):
-					G.player.damage(D.dmg * (0.30 if n == 1 else 0.36) * (1.5 if h.head else 1.0), o)
+					G.player.damage(D.dmg * (0.30 if n == 1 else 0.36) * ((0.9 if Gear.hard_hat() else 1.5) if h.head else 1.0), o)
 			elif h.has("target"):
 				h.target.hit(o)
 			elif h.has("obj"):
@@ -291,10 +325,10 @@ func fire(o: Vector3, d: Vector3, gun: String, who) -> void:
 					b.sleeping = false
 					if not b.freeze:
 						b.apply_impulse(e * minf(4.0, D.dmg * 0.05), h.p - b.global_position)
-					b.damaged(D.dmg * pw, h.p)
+					b.damaged(D.dmg * (0.2 if am == "less" else 1.0) * pw, h.p)
 				elif b is Car:
-					b.damaged(D.dmg * 0.22 * pw, h.p)
-					G.play("clang", h.p, 0.5, 1.0, 4.0, 0.04)
+					b.damaged(D.dmg * (0.45 if am == "ap" else 0.02 if am == "less" else 0.22) * pw, h.p)
+					G.play("tink", h.p, 0.6, 1.0, 4.0, 0.04)
 				elif b is Door:
 					if b.locked:
 						b.shot(h.p, n, from)
@@ -306,7 +340,7 @@ func fire(o: Vector3, d: Vector3, gun: String, who) -> void:
 			var P: Vector3 = G.player.eye()
 			var c := Geometry3D.get_closest_point_to_segment(P, o, end)
 			if c.distance_to(P) < 1.1 and c.distance_to(P) > 0.2:
-				G.play("ricochet", c, 0.35, 1.5, 2.0, 0.12)
+				G.play("whiz", c, 0.75, 1.0, 2.5, 0.05)
 	for k in groups:
 		var L: Array = groups[k]
 		var fo := 1.0
@@ -314,7 +348,11 @@ func fire(o: Vector3, d: Vector3, gun: String, who) -> void:
 		var f: Array = D.get("fall", [1.2, 130.0, 0.6, 1.0])
 		fo = clampf(f[0] - ds / f[1], f[2], f[3])
 		for h in L:
-			k.hit({"p": h.p, "seg": h.seg, "bone": h.bone, "d": h.d, "dmg": D.dmg * h.pw * fo * (0.45 if who != null else 1.0), "gun": gun, "pellets": L.size(), "dist": ds, "mine": who == null})
+			k.hit({"p": h.p, "seg": h.seg, "bone": h.bone, "d": h.d, "dmg": (2.0 if am == "less" else D.dmg * h.pw * fo * (0.45 if who != null else 1.0)), "gun": gun, "pellets": L.size(), "dist": ds, "mine": who == null, "ammo": am, "melee": am == "less"})
+		if am == "less" and is_instance_valid(k):
+			k.rubber(L.size(), D.dmg * fo)
+		elif am == "fire" and ds < 9.0 and is_instance_valid(k):
+			k.light_up(3.5)
 
 # ---- sound people react to
 func noise(at: Vector3, r: float) -> void:
@@ -326,6 +364,12 @@ func alarm(from: Vector3, at: Vector3) -> void:
 		if n.alive and n.global_position.distance_to(from) < 14.0:
 			n.last = at
 			n.alarm(at)
+# the others saw that; the last one standing thinks hardest
+func shake(who: NPC, by: float) -> void:
+	var L := people.filter(func(n): return n != who and n.hostile())
+	for n in L:
+		if n.global_position.distance_to(who.global_position) < 18.0:
+			n.shaken(by + (0.35 if L.size() == 1 else 0.08 if L.size() < 4 else 0.0))
 func shout(from: Vector3, dir: Vector3) -> void:
 	for n in people:
 		n.heard_shout(from, dir)
