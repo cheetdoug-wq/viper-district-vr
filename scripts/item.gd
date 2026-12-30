@@ -57,10 +57,10 @@ func _build() -> void:
 		"shell":
 			var fk: String = Data.GUNS.get(id, {}).get("feed", "shell")
 			mesh = G.mesh("Ammo:" + fk)
-			half = {"g40": Vector3(0.05, 0.021, 0.021), "clip": Vector3(0.04, 0.032, 0.012), "belt": Vector3(0.09, 0.07, 0.05)}.get(fk, Vector3(0.04, 0.012, 0.012))
-			label = {"g40": "40 mm grenade", "clip": "Clip", "round": "Rounds", "belt": "Ammo box"}.get(fk, "Shells")
+			half = {"g40": Vector3(0.05, 0.021, 0.021), "ball": Vector3(0.03, 0.009, 0.009), "clip": Vector3(0.04, 0.032, 0.012), "belt": Vector3(0.09, 0.07, 0.05)}.get(fk, Vector3(0.04, 0.012, 0.012))
+			label = {"g40": "40 mm grenade", "clip": "Clip", "round": "Rounds", "belt": "Ammo box", "ball": "Cartridge"}.get(fk, "Shells")
 			m = {"g40": 0.25, "belt": 2.0}.get(fk, 0.08)
-			rounds = {"g40": 1, "clip": 5, "belt": 300}.get(fk, 2)
+			rounds = {"g40": 1, "ball": 1, "clip": 5, "belt": 300}.get(fk, 2)
 		"loader":
 			mesh = G.mesh("Ammo:loader")
 			half = Vector3(0.03, 0.02, 0.02)
@@ -92,6 +92,10 @@ func _build() -> void:
 			add_child(b)
 			b.position = Vector3(0, 0, 0.026)
 			b.name = "Vis2"
+	if id == "Chainsaw" and kind == "melee":
+		saw = load("res://scripts/saw.gd").new()
+		add_child(saw)
+		saw.setup(self)
 	var c := mesh.get_aabb().get_center() if mesh else Vector3.ZERO
 	if kind in ["melee", "tool", "mag"]:
 		pass
@@ -178,12 +182,14 @@ func offer(p: Transform3D, hand) -> Array:
 	var l := global_transform.affine_inverse() * p
 	var c: Vector3 = $Shape.position
 	if kind == "melee":
-		var on := Vector3(0, 0, 0) if id == "Baton" else Vector3(-0.045, {"Knife": -0.045, "Kukri": -0.03}.get(id, -0.02), 0)
+		var on := Vector3(0, 0, 0) if id == "Baton" else Vector3(-0.035, -0.004, 0) if id == "Chainsaw" else Vector3(-0.045, {"Knife": -0.045, "Kukri": -0.03}.get(id, -0.02), 0)
 		var d := l.origin.distance_to(on)
 		var up := Basis(Vector3(0, 0, -1), Vector3.UP, Vector3.RIGHT)
 		if held() or d > 0.16:
 			var q := l.origin.clamp(c - half, c + half)
 			return [q.distance_to(l.origin), "free", Transform3D(l.basis.orthonormalized(), q)]
+		if id == "Chainsaw":  # the hand lies along the top handle
+			up = up * Basis(Vector3(0, 0, 1), 0.62)
 		return [d * 0.6, "grip", Transform3D(up.inverse(), on)]
 	if kind == "mag":
 		# always taken by the low end, right way up, so it lines up with the well
@@ -323,8 +329,9 @@ func _physics_process(dt: float) -> void:
 		queue_free()
 
 # ---- hitting people with it
+var saw: Node3D
 func swing(_dt: float) -> void:
-	if hit_gap > 0.0 or kind == "mag":
+	if hit_gap > 0.0 or kind == "mag" or (saw and saw.rev > 0.3):
 		return
 	var M: Dictionary = Data.MELEE.get(id, {})
 	var tip := Vector3(half.x, 0, 0)
@@ -404,6 +411,9 @@ func ignite() -> void:
 		p.position = Vector3(0, half.y, 0)
 		add_child(p)
 func trigger(h, on: bool) -> void:
+	if saw:
+		saw.squeeze(on)
+		return
 	if not on:
 		return
 	if kind == "nade":

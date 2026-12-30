@@ -120,6 +120,7 @@ func _mesh(k: String, m: ArrayMesh, extra: int) -> MeshInstance3D:
 			sm.set_shader_parameter("kind", 4 if n == "Body" else 5)
 			sm.set_shader_parameter("top", look.get("tint", Vector3.ONE))
 			sm.set_shader_parameter("bot", look.get("legs", Vector3.ONE))
+			sm.set_shader_parameter("suit", look.get("suit", Vector3(-1, -1, -1)))
 			sm.set_shader_parameter("veil", int(look.get("veil", 0)))
 			sm.set_shader_parameter("veil_c", look.get("veil_c", Vector3(0.012, 0.012, 0.014)))
 			mi.set_surface_override_material(i, sm)

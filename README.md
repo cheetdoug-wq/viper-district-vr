@@ -8,7 +8,19 @@ A police tactical shooter for Meta Quest 2, 3, 3S and Pro. Built with Godot 4.5.
 
 Breach locked doors, shout suspects down, watch for the ones who fake it, cuff them or fight them, drive the cruisers, and chase a truck from the door of a police helicopter before you finish it on the ground.
 
-26 missions and random raids across 14 maps, 46 guns you load by hand, a sandbox, and a precinct to walk around in.
+34 missions, random raids and an endless wave mode across 18 maps, 73 guns you load by hand, a police dog, a sandbox, and a precinct to walk around in.
+
+## New in 4.4
+
+- **Four brand-new maps:** Ironwood Prison with two floors of cells, the Triton oil platform in a storm, Bayview Airport with a jet you can walk through, and Whitepine Lodge in the snow.
+- **Eight new missions:** Cell Block Riot, Lights Out, Flight 417, Final Boarding, Blowout, Black Gold, Cabin Fever and White Out. Shut gas valves by hand, walk a VIP out alive, beat the clock.
+- **27 new guns:** Mosin, M1 Garand with the ping, M14, FAL, M16, FAMAS, Tavor, Honey Badger, Groza, VSS, Tommy Gun, PPSh, MP 40, Vityaz, Skorpion, Mauser, CZ 75, PPK, snub-nose, flintlock, KS-23, Saiga, RPD, M60, M79, a crossbow and a flamethrower.
+- **Seven new hand weapons:** fire axe, sledgehammer, tomahawk, karambit, machete, frying pan and a chainsaw that starts up and cuts.
+- **Rex:** a police dog that walks at your side. Shout at somebody who won't give up and Rex brings them down for you to cuff. You can pet Rex.
+- **Last Stand:** wave after wave, with a crate from the sky in between. The game keeps your best wave.
+- **New people:** inmates, axemen, a chainsaw maniac, a flamethrower man, hunters, hijackers and five new bosses.
+- **Weather:** rain, thunder and snow, and fire that looks like fire.
+- **Menus:** new missions come first, the armoury and the sandbox have pages, and there is a second gun wall in the yard.
 
 ## New in 4.3
 
@@ -71,7 +83,7 @@ Breach locked doors, shout suspects down, watch for the ones who fake it, cuff t
 
 1. Turn on developer mode for the headset in the Meta Horizon phone app.
 2. Install the APK with SideQuest or `adb install -r ViperDistrictVR.apk`.
-3. Open the game on Wi-Fi. The first start downloads the game itself (about 600 MB) and shows how far it is. If it gets cut off, it goes on where it stopped.
+3. Open the game on Wi-Fi. The first start downloads the game itself (about 1 GB) and shows how far it is. If it gets cut off, it goes on where it stopped.
 
 You only do this once. After that the game looks at this repository every time it starts, downloads new versions in the background and switches them on at the next start. The repository has to stay **public** for that to work.
 

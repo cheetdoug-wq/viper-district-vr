@@ -19,14 +19,14 @@ func _ready() -> void:
 	for g in OS.get_environment("HG").split(","):
 		if OS.get_environment("FIT") != "":
 			G.save.fit[g] = {"sight": "Holo" if g != "Rifle" else "Scope", "tip": "on", "under": "GripV" if g != "Ak" else "GripA", "light": "Light", "paint": 9 + randi() % 4}
-		var it: Item = Item.make("gun", g)
+		var it: Item = Item.make("melee" if Data.MELEE.has(g) else "gun", g)
 		G.world.add_child(it)
 		it.global_position = P.eye() + fwd() * 0.4
 		put(A, Transform3D(Basis.looking_at(fwd(), Vector3.UP), P.eye() + fwd() * 0.36 + right() * 0.03 - Vector3.UP * 0.13))
 		A.take(it)
 		A.squeeze = 1.0
 		await wait(16)
-		var D: Dictionary = Data.GUNS[g]
+		var D: Dictionary = Data.GUNS[g] if Data.GUNS.has(g) else {"palm": Vector3(0.10, -0.10, 0.12), "run": 1}
 		var fp: Vector3 = it.global_transform * (D.fore if D.has("fore") else D.palm)
 		if D.has("under") and it.fit.get("under", "") != "":
 			fp = it.global_transform * (D.under - Vector3(0, 0.043, 0))

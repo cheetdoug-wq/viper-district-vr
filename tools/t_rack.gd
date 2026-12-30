@@ -15,4 +15,15 @@ func _ready() -> void:
 	P.teleport(Vector3(15.3, 0.02, -19.6), 0.0)
 	await wait(20)
 	await shot("rack1")
+	P.teleport(Vector3(14.6, 0.02, -2.0), 0.0)
+	for i in 80:
+		game.rack_tick(9.0)
+	var cam := Camera3D.new()
+	add_child(cam)
+	cam.fov = 62
+	cam.make_current()
+	for q in [[-5.6, 2], [-1.6, 3], [-6.2, 4]]:
+		cam.look_at_from_position(Vector3(16.5, 1.8, q[0]), Vector3(19.6, 1.8, q[0]))
+		await wait(10)
+		await shot("rack%d" % q[1])
 	done()

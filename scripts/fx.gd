@@ -523,20 +523,34 @@ func dragon(at: Vector3, d: Vector3) -> void:
 	tongue.direction = d
 	tongue.restart()
 	G.play("whoosh", at, 1.0, 0.7, 6.0)
-func fire(at: Vector3, r := 1.6, life := 9.0) -> void:
+# one card of living flame
+var tongue_m: ShaderMaterial
+var tongue_q: QuadMesh
+func tongue_of(w: float, h: float, lean := 0.0) -> MeshInstance3D:
+	if tongue_m == null:
+		tongue_m = ShaderMaterial.new()
+		tongue_m.shader = MT.shader("flame")
+		tongue_q = QuadMesh.new()
+	var q := MeshInstance3D.new()
+	q.mesh = tongue_q
+	q.material_override = tongue_m
+	q.scale = Vector3(w, h, 1.0 + lean)
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	q.custom_aabb = AABB(Vector3(-1.6, -0.2, -3), Vector3(3.2, 1.5, 6))
+	return q
+func fire(at: Vector3, r := 1.6, life := 9.0, soft := false) -> void:
 	var n := Node3D.new()
 	add_child(n)
 	n.global_position = at
-	var L := []
-	for i in 7:
-		var p := flame(7)
-		n.add_child(p)
-		p.position = Vector3(randf_range(-r, r), 0.05, randf_range(-r, r)) * 0.6
-		L.append(p)
+	for i in 3 if soft else 6:
+		var q := tongue_of(randf_range(0.45, 0.75) * minf(1.3, r), randf_range(0.6, 1.15) * minf(1.3, r))
+		q.position = Vector3(randf_range(-r, r), 0.0, randf_range(-r, r)) * (0.35 if soft else 0.6)
+		n.add_child(q)
 	n.set_meta("r", r)
 	n.set_meta("t", life)
 	fires.append(n)
-	G.play("glass", at, 1.0)
+	if not soft:
+		G.play("glass", at, 1.0)
 	decal("scorch", at + Vector3.UP * 0.01, Vector3.UP, r * 2.2)
 func smoke(at: Vector3, life := 14.0) -> void:
 	var p := CPUParticles3D.new()
@@ -600,6 +614,8 @@ func _process(dt: float) -> void:
 			fires.erase(f)
 			f.queue_free()
 			continue
+		if t < 1.2:  # dies down instead of blinking out
+			f.scale = Vector3(1, maxf(0.05, t / 1.2), 1)
 		if randf() < dt * 6.0:
 			flash = 0.35
 			RenderingServer.global_shader_parameter_set("g_flash", Vector4(f.global_position.x, f.global_position.y + 0.7, f.global_position.z, 2.2))

@@ -31,6 +31,8 @@ func _ready() -> void:
 			await wait(1)
 			if P.hp < hp0 or not P.alive:
 				break
+			if k % 72 == 0 and OS.get_environment("DBG") != "":
+				print("   ", foe.kind, " ", foe.gun, " ", foe.state, " d %.1f" % foe.global_position.distance_to(P.feet()), " sees ", W.clear(foe.eye(), P.eye()), " see %.2f cool %.2f" % [foe.see, foe.cool], " dot %.2f" % (P.feet() - foe.global_position).normalized().dot(foe.fwd()))
 		ok(P.hp < hp0, "they fight back after %.1f s (hp %.0f)" % [G.now - t0, P.hp])
 	P.god = true
 	P.hp = 100
@@ -79,6 +81,40 @@ func _ready() -> void:
 			did = true
 			break
 		if did:
+			continue
+		for v in game.valves:
+			if v.shut:
+				continue
+			P.teleport(W.near_spot(v.global_position, 0.7), 0.0)
+			await wait(2)
+			var t1 := G.now
+			for turn in 14:
+				for k in 26:
+					var a := k * 0.045 + turn * 0.7
+					hand(R, v.global_position + Vector3(cos(a) * 0.16, 1.02, sin(a) * 0.16), Vector3.DOWN, fwd())
+					R.squeeze = 1.0 if k > 2 and k < 24 else 0.0
+					await wait(1)
+				if v.shut:
+					break
+			R.squeeze = 0.0
+			print("  valve shut ", v.shut, " after %.1f s, turned %.1f" % [G.now - t1, v.turn])
+			did = true
+			break
+		if did:
+			continue
+		if game.vip and is_instance_valid(game.vip) and game.vip.state == "vip" and game.goals.any(func(q): return q.t == "bring" and not q.done):
+			if P.feet().distance_to(game.M.exit) > 2.0:
+				var path: PackedVector3Array = W.find_path(P.feet(), game.M.exit)
+				P.teleport(path[mini(path.size() - 1, 6)] if path.size() else game.M.exit, 0.0)
+				await wait(30)
+			if steps % 30 == 0:
+				print("  vip %.1f m from the exit, %.1f from me" % [game.vip.global_position.distance_to(game.M.exit), game.vip.global_position.distance_to(P.feet())])
+			continue
+		if game.goals.all(func(q): return q.done or q.t == "evac"):
+			print("  only the flight home left")
+			for q in game.goals:
+				q.done = true
+			await wait(5)
 			continue
 		for it in W.get_children():
 			if it is Item and it.goal and not it.is_queued_for_deletion():

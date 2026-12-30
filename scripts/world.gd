@@ -17,6 +17,7 @@ var nav0 := Vector2.ZERO
 var spawn_at := Vector3.ZERO
 var spawn_yaw := 0.0
 var env: WorldEnvironment
+var air: Node3D  # weather and fires that belong to the place
 var sky_m: ShaderMaterial
 var tick_n := 0
 var cell_map := {}
@@ -166,6 +167,11 @@ func load_map(n: String) -> void:
 	spawn_yaw = float(s[3])
 	extra = Node3D.new()
 	add_child(extra)
+	air = null
+	if M.has("sky_fall") or M.has("fires"):
+		air = load("res://scripts/air.gd").new()
+		add_child(air)
+		air.setup(M)
 func spawn_pick(n: String, at: Vector3, y := 0.0) -> Item:
 	var k := "pickup"
 	if Data.PICKUPS.get(n, {}).has("nade"):

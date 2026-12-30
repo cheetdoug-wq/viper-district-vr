@@ -47,7 +47,7 @@ func _ready() -> void:
 		m.queue_free()
 		await wait(1)
 	cam.fov = 20
-	for k in (["moss", "swat", "breacher", "medic", "marksman", "patrol", "detective"] if part == "people" else []):
+	for k in (Data.KINDS.keys().filter(func(q): return not FileAccess.file_exists("res://img/p_%s.png.import" % q)) if part == "people" else []):
 		NPC.used = []
 		seed(hash(k) + 7)
 		var lk := NPC.dress(k if k != "dummy" else "bruiser")
@@ -65,12 +65,14 @@ func _ready() -> void:
 		vp.size = Vector2i(640, 360)
 		cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 		var i := 0
-		for g in Data.GUNS.keys().slice(17) + ["Katana", "Kukri"]:
+		for g in (Data.GUNS.keys() + Data.MELEE.keys()).filter(func(q): return not FileAccess.file_exists("res://img/i_%s.png.import" % q)):
 			i += 1
 			if i % 2 != int(OS.get_environment("H")) or not G.models.guns.has(g + ":body"):
 				continue
 			var root := Node3D.new()
 			vp.add_child(root)
+			if Data.MELEE.has(g) and g != "Chainsaw":
+				root.rotation.z = -1.15
 			var box := AABB()
 			for p in ["body", "slide", "handle", "barrel", "trigger", "hammer", "mag", "cyl", "spin"]:
 				if G.models.guns.has(g + ":" + p):
@@ -81,7 +83,7 @@ func _ready() -> void:
 						m.position = Gun.vv(mt.mag)
 					if p in ["barrel", "cyl"] and mt.has("hinge"):
 						m.position = Gun.vv(mt.hinge)
-					var b: AABB = m.transform * m.get_aabb()
+					var b: AABB = root.transform * m.transform * m.get_aabb()
 					box = b if box.size == Vector3.ZERO else box.merge(b)
 			var c := box.get_center()
 			cam.look_at_from_position(c + Vector3(-0.10, 0.16, 1.0).normalized() * 3.0, c)

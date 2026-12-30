@@ -98,10 +98,10 @@ static func get_mat(n: String, item := false) -> ShaderMaterial:
 		m.set_shader_parameter("alpha", f[5])
 		m.set_shader_parameter("glow", f[6] * 0.42)
 	else:
-		var b := "Signs" if n == "Screens" else n
+		var b := "Signs" if n == "Screens" else "Boards" if n == "BoardsLit" else n
 		var c := tex(b + "_c")
 		var nn := tex(b + "_n")
-		m.shader = shader("decal" if n == "Signs" else "cut" if n == "ChainLink" else "tex2" if item or n == "Leaves" else "tex")
+		m.shader = shader("decal" if n == "Signs" else "cut" if n in ["ChainLink", "PineSnow"] else "tex2" if item or n == "Leaves" else "tex")
 		m.set_shader_parameter("tex_c", c)
 		m.set_shader_parameter("tex_n", nn if nn else blank)
 		if tiles.has(n):
@@ -117,6 +117,8 @@ static func get_mat(n: String, item := false) -> ShaderMaterial:
 			m.set_shader_parameter("tint", Vector3(0.34, 0.135, 0.135))
 		if n.begins_with("Front") or n == "Shops":
 			m.shader = shader("front")
+		if n == "LogWall":
+			m.set_shader_parameter("tint", Vector3(0.80, 0.64, 0.50))
 		if n == "Sand":
 			m.set_shader_parameter("tint", Vector3.ONE * 0.80)
 		if n == "Asphalt":
@@ -128,6 +130,8 @@ static func get_mat(n: String, item := false) -> ShaderMaterial:
 			m.set_shader_parameter("wet", 1.0)
 		if n == "Screens":
 			m.set_shader_parameter("glow", 1.1)
+		if n == "BoardsLit":
+			m.set_shader_parameter("glow", 0.62)
 		if n == "Signs":
 			m.render_priority = 1
 	if item:

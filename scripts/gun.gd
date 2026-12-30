@@ -75,8 +75,8 @@ func build() -> void:
 	tube = meta.has("tube")
 	manual = D.get("manual", false)
 	lever = D.get("lever", false)
-	pumped = tube and not D.has("bolt_at") and not lever and not D.get("spin", false)
-	rocket = D.get("launch", "") == "rocket"
+	pumped = tube and not D.has("bolt_at") and not lever and not D.get("selfload", false)
+	rocket = D.get("launch", "") in ["rocket", "bolt"]
 	one = rocket or id == "Taser"
 	wheel = Data.wheel(id)
 	feed_k = D.get("feed", "shell")
@@ -191,13 +191,14 @@ func outfit() -> void:
 		lamp = D.light + Vector3(0.034, -0.014, 0)
 	if fit.get("tip", "") != "" and D.has("tip"):
 		tip_x = {"on": 0.129 if D.tip == "SuppP" else 0.163, "CanS": 0.080, "Comp": 0.040, "Brake": 0.055, "Prong": 0.043}.get(fit.tip, 0.0)
-	quiet = tip_x > 0.0 and fit.tip in ["on", "CanS"]
+	quiet = D.get("hush", false) or tip_x > 0.0 and fit.tip in ["on", "CanS"]
 	grip_on = D.has("under") and G.clips.grips.has(fit.get("under", ""))
 	green = fit.get("light", "") == "LaserG" and D.has("light")
 	laser_c = Color(0.1, 1, 0.12, 0.6) if green else Color(1, 0.1, 0.08, 0.55)
 	if laser:
 		laser.material_override = MT.glow(laser_c)
 var quiet := false
+var jet: Node3D  # the flamethrower's flame
 var grip_on := false  # a grip under the front that the hand closes round
 var green := false
 var laser_c := Color(1, 0.1, 0.08, 0.55)
@@ -387,6 +388,14 @@ func released(h) -> void:
 func hint() -> void:
 	if revolving():
 		G.game.hint("rev" if wheel else "brk" + feed_k, "B breaks it open. Push fresh ones from %s into the back, then B or a flick to shut it." % G.player.ammo_at() if brk else "B opens it. Bring shells or a speedloader from %s, then B or a flick to shut it." % G.player.ammo_at())
+	elif id == "Crossbow":
+		G.game.hint("xbow", "One bolt at a time. Bring the next one from %s and lay it on the rail from the front. You can pull them back out of walls." % G.player.ammo_at())
+	elif id == "Flint":
+		G.game.hint("flint", "One shot. Push a new cartridge from %s into the end of the barrel." % G.player.ammo_at())
+	elif id == "Flamer":
+		G.game.hint("flamer", "Hold the trigger. Keep it off walls right next to you. New tanks from %s drop in on top." % G.player.ammo_at())
+	elif D.get("ping", false):
+		G.game.hint("garand", "Eight rounds and the clip jumps out by itself. Push a new one from %s in from the top." % G.player.ammo_at())
 	elif rocket:
 		G.game.hint("rpg", "One rocket. Bring the next one from %s and push it into the front. Keep your distance." % G.player.ammo_at())
 	elif D.get("spin", false):
@@ -497,7 +506,7 @@ func dry() -> void:
 	for h in hands:
 		h.buzz(0.3, 0.02)
 	pulled = false
-	G.game.hint("empty", "Out of rounds. A new box is %s." % G.player.ammo_at() if D.get("spin", false) else "Empty. Rockets are %s." % G.player.ammo_at() if rocket else "Empty. Rounds are %s." % G.player.ammo_at() if tube and feed_k != "shell" and mag_n <= 0 else "Pump it." if pumped and mag_n > 0 else "Work the bolt." if manual and mag_n > 0 else "Empty. Shells are %s: push them in from below." % G.player.ammo_at() if tube else "Empty. A drops the mag, grab a fresh one from %s." % G.player.ammo_at() if not revolving() else "Empty. B opens it.")
+	G.game.hint("empty", "Out of rounds. A new box is %s." % G.player.ammo_at() if D.get("spin", false) else "Empty. Bolts are %s." % G.player.ammo_at() if id == "Crossbow" else "Empty. Rockets are %s." % G.player.ammo_at() if rocket else "Empty. Rounds are %s." % G.player.ammo_at() if tube and feed_k != "shell" and mag_n <= 0 else "Pump it." if pumped and mag_n > 0 else "Work the bolt." if manual and mag_n > 0 else "Empty. Shells are %s: push them in from below." % G.player.ammo_at() if tube else "Empty. A drops the mag, grab a fresh one from %s." % G.player.ammo_at() if not revolving() else "Empty. B opens it.")
 func muzzle() -> Vector3:
 	return global_transform * ((D.muzzle as Vector3) + Vector3(tip_x, 0, 0))
 func shoot() -> void:
@@ -534,8 +543,24 @@ func shoot() -> void:
 			r.npc.tased()
 		G.fx.tracer(o, r.p)
 		return
+	if D.has("launch") and D.launch == "flame":
+		if jet == null:
+			jet = load("res://scripts/jet.gd").new()
+			add_child(jet)
+			jet.setup(self)
+		jet.push()
+		return
+	if D.get("launch", "") == "bolt":
+		G.play(D.snd, o, 1.0, 1.0, 5.0)
+		G.world.noise(o, 8)
+		SHOT.go(self, global_transform * mag_home, d, "bolt")
+		return
+	if D.get("black", false):
+		for i in 3:
+			G.fx.emit("boomsmoke", o + d * (0.1 + i * 0.25), d)
+		G.fx.emit("dust", global_transform * Vector3(0.05, 0.05, 0.02), global_basis.y)
 	if quiet:
-		var short: bool = fit.tip == "CanS"
+		var short: bool = fit.get("tip", "") == "CanS"
 		G.play("supp", o, 1.15 if short else 1.0, (1.0 if D.mass < 2.0 else 0.8) * (1.1 if short else 1.0), 6.5 if short else 5.0)
 		G.fx.muzzle(o, d, 0.35)
 		G.world.noise(o, 19 if short else 13)
@@ -751,6 +776,12 @@ func _process_parts(dt: float) -> void:
 					cyc = -1.0
 					slide = 1.0
 					G.play("slide_back", global_position, 0.7)
+					if D.get("ping", false) and mag_n == 0:
+						var c := take_mag()
+						c.linear_velocity = linear_velocity + global_basis * Vector3(-0.5, 2.6, 0.7)
+						c.angular_velocity = Vector3(4, 9, 14)
+						c.life = 12.0
+						G.play("ping", global_position, 1.0, 1.0, 5.0)
 			if cyc >= 1.0:
 				cyc = -1.0
 				slide = 0.0
@@ -867,10 +898,10 @@ func look_for_ammo() -> void:
 				return
 		elif m.kind == "shell" and tube:
 			var c: Vector3 = to_global(vv(meta.tube))
-			if mag_n < D.mag and load_gap <= 0.0 and c.distance_to(m.global_position) < 0.085:
+			if (mag_n < D.mag and not (feed_k == "ball" and chamber)) and load_gap <= 0.0 and c.distance_to(m.global_position) < 0.085:
 				var n_: int = mini(m.rounds, D.mag - maxi(0, mag_n)) if feed_k in ["clip", "belt"] else 1
 				mag_n = maxi(0, mag_n) + n_
-				m.rounds -= n_ if feed_k == "shell" or feed_k == "round" else m.rounds
+				m.rounds -= n_ if feed_k in ["shell", "round", "ball"] else m.rounds
 				load_gap = 0.20
 				G.play("shell_in", c, 1.0)
 				h.buzz(0.6, 0.04)
@@ -1003,8 +1034,10 @@ func seat_mag() -> void:
 	if one:
 		chamber = true
 		mag_n = 0
-		G.game.toast("Taser ready" if id == "Taser" else "Rocket in")
-	elif G.opts.easy_reload and not chamber:
+		G.game.toast("Taser ready" if id == "Taser" else "Loaded" if id == "Crossbow" else "Rocket in")
+	elif D.get("selfload", false):
+		feed()
+	elif (G.opts.easy_reload or D.get("ping", false)) and not chamber:
 		locked = false
 		feed()
 		G.play("slf_p" if D.mass < 2.0 else "slf_r", global_position, 0.9, heft())

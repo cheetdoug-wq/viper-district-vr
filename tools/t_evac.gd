@@ -15,19 +15,22 @@ func _ready() -> void:
 	await secs(1.0)
 	var W = G.world
 	var H: Heli = game.heli
-	H.rider = null
-	P.car = null
-	P.col.disabled = false
-	P.teleport(W.near_spot(game.M.rope.at if game.M.has("rope") else Vector3(-45, 0.1, 35), 2.0), 0.0)
+	if H:
+		H.rider = null
+		P.car = null
+		P.col.disabled = false
+		P.teleport(W.near_spot(game.M.rope.at if game.M.has("rope") else Vector3(-45, 0.1, 35), 2.0), 0.0)
 	for c in W.cars:
 		if c == game.chase or c in game.escorts:
 			c.dead = true
 	game.chase = null
-	H.chase = null
+	if H:
+		H.chase = null
 	for g in game.goals:
 		g.done = g.done or g.t in ["cover", "rope", "pit"]
-	H.state = "up"
-	H.pad = H.pos
+	if H:
+		H.state = "up"
+		H.pad = H.pos
 	var kept: NPC = null
 	for n in W.people.duplicate():
 		if n.hostile():
@@ -48,6 +51,7 @@ func _ready() -> void:
 		if g.t != "evac":
 			g.done = true
 	await secs(0.5)
+	H = game.heli
 	ok(H.evac, "Air One is called back")
 	var t0 := G.now
 	var gap := 9e9
@@ -99,6 +103,13 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless":
 		await secs(2.0)
 		await shot("ev_%s" % OS.get_environment("T").left(3).to_lower())
+		var c := Camera3D.new()
+		c.near = 0.03
+		c.fov = 75
+		H.add_child(c)
+		c.look_at_from_position(H.to_global(Vector3(0.75, 2.5, 2.6)), H.to_global(Vector3(0.1, 2.0, 0.2)))
+		c.make_current()
+		await shot("ev_dog")
 	await secs(7.0)
 	ok(game.over and G.save.done.has(str(i)), "mission complete")
 	ok(P.car == H and H.pos.y > game.evac_at.y + 11.0, "still riding, %.0f m up" % H.pos.y)

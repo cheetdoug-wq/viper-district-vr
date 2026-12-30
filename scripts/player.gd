@@ -218,7 +218,7 @@ func take_from(s: Dictionary, h: Hand) -> bool:
 	if h.other.item is Gun:
 		g = h.other.item.id
 	if mags.get(g, 0) <= 0 and not endless:
-		G.game.toast("No %s left" % ({"shell": "shells", "clip": "clips", "round": "rounds", "g40": "grenades", "belt": "boxes"}[Data.GUNS[g].get("feed", "shell")] if Data.loose(g) else "rockets" if g == "Rpg" else "mags"))
+		G.game.toast("No %s left" % ({"shell": "shells", "clip": "clips", "round": "rounds", "g40": "grenades", "belt": "boxes", "ball": "cartridges"}[Data.GUNS[g].get("feed", "shell")] if Data.loose(g) else "rockets" if g == "Rpg" else "bolts" if g == "Crossbow" else "tanks" if g == "Flamer" else "mags"))
 		G.play("dry", h.palm_goal().origin, 0.5)
 		return false
 	if not endless:
@@ -260,9 +260,9 @@ func try_holster(it: Item, h: Hand) -> void:
 		var ok := false
 		match s.t:
 			"hip":
-				ok = (it is Gun and it.D.holster == "hip") or (it.kind == "melee" and it.id in ["Baton", "Knife", "Kukri"]) or it.kind == "nade"
+				ok = (it is Gun and it.D.holster == "hip") or (it.kind == "melee" and it.id in ["Baton", "Knife", "Kukri", "Tomahawk", "Karambit"]) or it.kind == "nade"
 			"back":
-				ok = (it is Gun and it.D.mass > 2.0) or (it.kind == "melee" and it.id not in ["Knife", "Kukri"])
+				ok = (it is Gun and it.D.mass > 2.0) or (it.kind == "melee" and it.id not in ["Knife", "Kukri", "Karambit"])
 			"chest":
 				ok = it.kind == "nade" or (it.kind == "pickup" and it.mass < 1.5 and it.half.length() < 0.16) or it.id == "Knife"
 		if ok:
@@ -565,6 +565,7 @@ func shout() -> void:
 	var L_ := ["drop", "hands", "ground"]
 	G.play("v_officer_%s_%d" % [L_.pick_random(), randi() % 2], eye() - cam.global_basis.z * 0.3, 1.1)
 	G.world.shout(eye(), -cam.global_basis.z)
+	G.game.sic(eye(), -cam.global_basis.z)
 	G.game.event("shout")
 func toggle_torch() -> void:
 	torch = not torch

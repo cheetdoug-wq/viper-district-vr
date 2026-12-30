@@ -17,6 +17,7 @@ uniform bool cut = false;
 uniform bool shut = false; // a glove: nobody sees the inside until something comes off
 uniform vec4 dye = vec4(0.0);  // new cloth colour, a = the old average brightness
 uniform float burn = 0.0;
+uniform vec3 suit = vec3(-1.0);  // prison overalls: one colour from neck to ankle, keeps the folds
 uniform int veil = 0;  // 1 balaclava, 2 bandana over the mouth, 3 beanie, 4 beanie + bandana
 uniform vec3 veil_c = vec3(0.012);
 // how much of a mask covers this spot of the head
@@ -87,7 +88,12 @@ void fragment() {
 		if (seg > 2.5 || rest.y < 1.50) {
 			vec3 t = seg > 8.5 || rest.y < 0.90 ? bot : top;
 			float skin = smoothstep(0.06, 0.16, al.r - al.b) * step(al.b, al.g) * smoothstep(1.25, 1.5, al.r / max(al.g, 0.01));  // bare arms and hands keep their colour
-			al *= mix(t, vec3(1.0), skin);
+			if (suit.r >= 0.0 && rest.y > 0.105) {
+				float lu = dot(al, vec3(0.3, 0.6, 0.1)), lo = dot(textureLod(tex_c, UV, 5.0).rgb, vec3(0.3, 0.6, 0.1));
+				al = mix(suit * clamp(0.35 + 0.65 * lu / (lo + 0.004), 0.45, 1.5), al, skin);
+				ro = max(ro, 0.8);
+			}
+			else { al *= mix(t, vec3(1.0), skin); }
 		}
 		if (veil > 0 && seg < 2.5) {
 			float k = cover(rest), rib = 0.72 + 0.28 * sin(rest.y * 1700.0) * sin(atan(rest.x, rest.z) * 150.0);

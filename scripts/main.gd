@@ -30,6 +30,9 @@ var wl := {}
 var wrist_t := 0.0
 var lasers: Array = []
 var bombs: Array = []
+var valves: Array = []
+var vip: NPC = null  # somebody you have to walk out of there
+var stand := {}  # Last Stand: which wave, how long until the next one
 var chase: Car
 var racks: Array = []
 var score := 0
@@ -55,7 +58,7 @@ var intro := false
 var again: Array = []
 
 # g.gd cannot change through an update, so settings and save rules newer than 3.0 are handled here
-const NEW_OPTS := {"sharp": 1.0, "edge": 2, "pouch": 0, "kick": 1.0}
+const NEW_OPTS := {"sharp": 1.0, "edge": 2, "pouch": 0, "kick": 1.0, "k9": true}
 func settle() -> void:
 	var j = JSON.parse_string(FileAccess.get_file_as_string(G.path)) if FileAccess.file_exists(G.path) else null
 	var was: Dictionary = j if j is Dictionary else {}
@@ -241,9 +244,9 @@ func arm_up() -> void:
 func fits(it: Item, s: Dictionary) -> bool:
 	match s.t:
 		"hip":
-			return (it is Gun and it.D.holster == "hip") or it.id in ["Baton", "Knife", "Kukri"]
+			return (it is Gun and it.D.holster == "hip") or it.id in ["Baton", "Knife", "Kukri", "Tomahawk", "Karambit"]
 		"back":
-			return (it is Gun and it.D.mass > 2.0) or (it.kind == "melee" and not it.id in ["Knife", "Kukri"])
+			return (it is Gun and it.D.mass > 2.0) or (it.kind == "melee" and not it.id in ["Knife", "Kukri", "Karambit"])
 		_:
 			return it.id == "Knife"
 func dress_player() -> void:
@@ -321,6 +324,9 @@ func load_place(n: String, m: String) -> void:
 	pit_wait = 0.0
 	drop_at = Vector3.INF
 	bombs = []
+	valves = []
+	vip = null
+	stand = {}
 	again = []
 	chase = null
 	heli = null
@@ -497,7 +503,7 @@ func start(i: int) -> void:
 	report = {}
 	remember()
 	mission = i
-	M = Data.MISSIONS[i] if i < Data.MISSIONS.size() else roll_raid()
+	M = Data.MISSIONS[i] if i < Data.MISSIONS.size() else roll_stand() if i == Data.STAND_ID else roll_raid()
 	if not snap.any(func(q): return q[1] == "gun"):
 		snap.append([0, "gun", "Handgun"])
 	await load_place(M.map, "setup")
@@ -519,7 +525,7 @@ func start(i: int) -> void:
 	stream_t = 4.0
 	goals = []
 	for g in M.goals:
-		goals.append({"t": g.t, "n": g.get("n", 1), "have": 0, "time": g.get("time", 0.0), "kind": g.get("kind", ""), "label": g.get("label", ""), "item": g.get("item", ""), "done": false})
+		goals.append({"t": g.t, "n": g.get("n", 1), "have": 0, "time": g.get("time", 0.0), "kind": g.get("kind", ""), "label": g.get("label", ""), "item": g.get("item", ""), "limit": g.get("limit", 0.0), "why": g.get("why", ""), "say": g.get("say", ""), "done": false})
 	var W = G.world
 	if M.has("rope"):
 		W.spawn_at = M.rope.at  # everybody else starts far from where you come down
@@ -551,6 +557,14 @@ func start(i: int) -> void:
 			for j in g.n:
 				var it: Item = W.spawn_pick(g.item, W.near_spot(place(spots, j * 2), 1.0))
 				it.goal = true
+		elif g.t == "valves":
+			for j in g.n:
+				var v: Node3D = load("res://scripts/valve.gd").new().setup()
+				W.add_child(v)
+				v.global_transform = Transform3D(Basis(Vector3.UP, randf() * TAU), W.near_spot(M.valves[j] if M.has("valves") else place(spots, j * 3), 0.2))
+				valves.append(v)
+		elif g.t == "bring":
+			vip = W.spawn_npc("vip", W.near_spot(M.vip, 0.3), randf() * TAU)
 		elif g.t == "chase":
 			start_chase()
 		elif g.t == "heli":
@@ -563,12 +577,16 @@ func start(i: int) -> void:
 		lock_doors()
 	if M.map != "Hub" and heli == null and M.map != "Downtown":
 		spawn_squad()
+		if G.opts.k9 and not M.has("rope"):
+			spawn_dog(W.near_spot(W.spawn_at + Basis(Vector3.UP, W.spawn_yaw) * Vector3(-0.9, 0, 0.6), 0.4), W.spawn_yaw + PI)
 	if M.get("dark", false):
 		RenderingServer.global_shader_parameter_set("g_power", float(Data.MAPS[M.map].power) * 0.22)
 		RenderingServer.global_shader_parameter_set("g_sky", (Data.MAPS[M.map].sky as Vector3) * 0.42)
 		RenderingServer.global_shader_parameter_set("g_low", (Data.MAPS[M.map].low as Vector3) * 0.34)
 		P.torch = true
 		toast("The power's out")
+	if W.air:
+		W.air.base = (Data.MAPS[M.map].sky as Vector3) * (0.42 if M.get("dark", false) else 1.0)
 	mode = "play"
 	toast(M.title)
 	G.set_music("music_action", "-")
@@ -584,12 +602,15 @@ func roll_raid() -> Dictionary:
 		{"thug": 4.0, "runner": 1.5, "gunman": 3.0, "bruiser": 1.0, "shotgunner": 1.5, "rifleman": 1.5, "heavy": 0.7},
 		{"sprayer": 4.0, "thug": 2.0, "slinger": 1.5, "torcher": 1.2, "runner": 1.5, "shotgunner": 1.0, "shield": 0.6},
 		{"suit": 3.0, "operator": 3.0, "elite": 1.0, "shield": 1.0, "slinger": 1.0},
-		{"rifleman": 3.0, "gunman": 2.0, "elite": 1.0, "gunner": 0.7, "torcher": 0.8, "heavy": 0.5}].pick_random()
-	if m.map in ["Junkyard", "Docks", "Skyline"]:
+		{"rifleman": 3.0, "gunman": 2.0, "elite": 1.0, "gunner": 0.7, "torcher": 0.8, "heavy": 0.5},
+		{"thug": 3.0, "axeman": 2.0, "hunter": 2.0, "saw": 0.6, "pyro": 0.5, "shotgunner": 1.0}].pick_random()
+	if m.map == "Prison":
+		mix = {"inmate": 5.0, "riot": 2.5, "bruiser": 1.0, "shield": 0.6}
+	if m.map in ["Junkyard", "Docks", "Skyline", "Rig", "Lodge", "Airport"]:
 		mix.sniper = 0.9
 	for i in n:
 		var k := weighted(mix)
-		if k in ["sniper", "gunner"] and m.enemies.has(k):
+		if k in ["sniper", "gunner", "saw", "pyro"] and m.enemies.has(k):
 			k = m.enemies.keys()[0]
 		m.enemies[k] = int(m.enemies.get(k, 0)) + 1
 	m.goals = []
@@ -634,6 +655,30 @@ func spawn_squad() -> void:
 		n.state = "alert"
 		if i == 0:
 			get_tree().create_timer(2.6).timeout.connect(func(): if is_instance_valid(n) and mode == "play": n.radio("stack", 0.0))
+var dog: Node3D
+func spawn_dog(at: Vector3, yaw: float, off := false) -> void:
+	dog = load("res://scripts/dog.gd").new().setup()
+	G.world.add_child(dog)
+	dog.global_position = at
+	dog.yaw = yaw
+	dog.yard = off
+# you shouted: whoever still has a gun up a second later has Rex on their arm
+func sic(from: Vector3, dir: Vector3) -> void:
+	if not is_instance_valid(dog) or dog.yard:
+		return
+	var best: NPC = null
+	var bd := 0.86
+	for n in hostiles():
+		var d: Vector3 = n.eye() - from
+		var c := d.normalized().dot(dir)
+		if d.length() < 22.0 and c > bd and G.world.clear(from, n.eye()):
+			bd = c
+			best = n
+	if best == null:
+		return
+	await get_tree().create_timer(0.85).timeout
+	if is_instance_valid(best) and is_instance_valid(dog) and best.hostile() and best.state != "surrender":
+		dog.send(best)
 func breached(d: Door, from: Vector3) -> void:
 	kicked += 1
 	event("breach")
@@ -662,6 +707,12 @@ func place(sp: Array, i: int) -> Vector3:
 	return Vector3(s[0], s[1], s[2])
 func goal_text(g: Dictionary) -> String:
 	match g.t:
+		"valves":
+			return "Shut %d gas valves" % int(g.n)
+		"bring":
+			return "Walk %s out" % (g.label if g.label != "" else "them")
+		"waves":
+			return "Hold out as long as you can"
 		"clear":
 			return "Deal with every suspect"
 		"rescue":
@@ -720,9 +771,35 @@ func tick_mission(dt: float) -> void:
 	for g in goals:
 		if g.done:
 			continue
+		if g.limit > 0.0:
+			var was: float = g.limit
+			g.limit -= dt
+			for s in [120.0, 60.0, 30.0, 10.0]:
+				if was > s and g.limit <= s:
+					toast("%d seconds left" % int(s))
+					G.ui("beep", 0.7)
+			if g.limit <= 0.0:
+				fail(g.why)
+				return
 		match g.t:
+			"valves":
+				g.done = g.have >= g.n
+				g.time -= dt
+				if not g.done and g.time <= 0.0:
+					for v in valves:
+						if not v.shut:
+							G.fx.explode(v.global_position + Vector3.UP, 9.0, 300)
+					fail("The whole place went up")
+					return
+			"bring":
+				if vip == null or not is_instance_valid(vip) or not vip.alive:
+					fail("You lost %s" % g.label)
+					return
+				g.done = vip.state == "vip" and vip.global_position.distance_to(M.exit) < 3.6
+			"waves":
+				tick_stand(dt, left)
 			"clear":
-				g.done = left == 0 and (waved or not M.has("wave") or clock > 5.0) and goals.all(func(q): return q.done or q.t in ["clear", "arrest", "evac"])
+				g.done = left == 0 and (waved or not M.has("wave") or clock > 5.0) and goals.all(func(q): return q.done or q.t in ["clear", "arrest", "evac", "bring"])
 			"rescue":
 				g.have = saved
 				g.done = saved >= g.n
@@ -817,6 +894,12 @@ func mark() -> void:
 		if g.t == "defuse":
 			for b in bombs:
 				L.append(b.global_position)
+		elif g.t == "valves":
+			for v in valves:
+				if not v.shut:
+					L.append(v.global_position)
+		elif g.t == "bring" and is_instance_valid(vip):
+			L.append(M.exit if vip.state == "vip" else vip.global_position)
 		elif g.t == "collect":
 			for it in G.world.get_children():
 				if it is Item and it.goal:
@@ -860,6 +943,91 @@ func mark() -> void:
 	beacon.visible = best != Vector3.INF and bd > 3.0
 	if beacon.visible:
 		beacon.global_position = best + Vector3.UP * 3.5
+func valve_shut(_v: Node3D) -> void:
+	for g in goals:
+		if g.t == "valves" and not g.done:
+			g.have += 1
+			toast("Valve %d of %d shut" % [g.have, g.n])
+	G.world.noise(_v.global_position, 12.0)
+# ---- Last Stand: wave after wave, with something new in the crate in between
+const FOES := [[0, "thug", 1.0], [0, "runner", 0.8], [1, "sprayer", 1.1], [2, "gunman", 1.3], [2, "bruiser", 1.2], [3, "shotgunner", 1.5], [4, "rifleman", 1.7], [4, "axeman", 1.6], [5, "torcher", 1.7], [6, "shield", 2.0], [7, "operator", 2.2], [8, "pyro", 2.6], [9, "elite", 2.6], [10, "gunner", 3.2], [11, "saw", 3.2], [12, "heavy", 2.8]]
+func roll_stand() -> Dictionary:
+	var m: Dictionary = Data.STAND.duplicate(true)
+	m.map = Data.RAID_MAPS.pick_random()
+	m.stream = {"every": 1e9, "max": 0, "mix": {}}  # only so the faces and guns are fetched up front
+	m.foes = [FOES[0]]  # a different crew every time, and never more faces than the headset can hold
+	for q in [["runner", "bruiser"], ["sprayer", "gunman"], ["shotgunner", "rifleman"], ["axeman", "torcher"], ["shield", "operator"], ["pyro", "elite"], ["gunner", "saw", "heavy"]]:
+		var k: String = q.pick_random()
+		m.foes.append(FOES.filter(func(f): return f[1] == k)[0])
+	m.boss = [["drax", "rook", "cole"].pick_random(), ["ox", "hale", "grizz"].pick_random()]
+	for f in m.foes:
+		m.stream.mix[f[1]] = 1.0
+	for b in m.boss:
+		m.stream.mix[b] = 1.0
+	m.dark = randf() < 0.3
+	return m
+func tick_stand(dt: float, left: int) -> void:
+	if stand.is_empty():
+		stand = {"wave": 0, "rest": 9.0, "todo": []}
+	if stand.rest > 0.0:
+		var was: float = stand.rest
+		stand.rest -= dt
+		if int(was) != int(stand.rest) and stand.rest < 4.0:
+			G.ui("beep", 0.6)
+		if stand.rest <= 0.0:
+			next_wave()
+		return
+	if stand.todo.size():
+		if left < 7:
+			stand.gap = stand.get("gap", 0.0) - dt
+			if stand.gap <= 0.0:
+				stand.gap = 0.9
+				var one := {}
+				one[stand.todo.pop_front()] = 1
+				reinforce(one, true)
+		return
+	if left > 0:
+		return
+	var w: int = stand.wave
+	stand.rest = 18.0
+	G.cash(120 + w * 60, "wave %d" % w)
+	if int(G.save.best.get(str(Data.STAND_ID), 0)) < w:
+		G.save.best[str(Data.STAND_ID)] = w
+		G.write()
+	crate()
+	toast("Wave %d held. Supplies are down, 18 seconds." % w)
+func next_wave() -> void:
+	stand.wave += 1
+	var w: int = stand.wave
+	var purse := 3.5 + w * 1.6
+	var L: Array = M.foes.filter(func(f): return f[0] < w)
+	while purse > 0.0 and stand.todo.size() < 22:
+		var f: Array = L[randi() % L.size()] if randf() < 0.45 else L[L.size() - 1 - randi() % mini(5, L.size())]
+		if stand.todo.count(f[1]) >= (2 if f[2] > 2.0 else 6):
+			f = L[randi() % mini(4, L.size())]
+		stand.todo.append(f[1])
+		purse -= f[2]
+	stand.todo.shuffle()
+	if w % 5 == 0:
+		stand.todo.push_front(M.boss[(w / 5 - 1) % 2])
+	toast("Wave %d" % w)
+	G.say("v_disp_waves")
+# what the air drop holds: rounds, a patch-up and a gun you may never have fired
+func crate() -> void:
+	var W = G.world
+	var P: Player = G.player
+	var at: Vector3 = W.near_spot(P.feet() + Basis(Vector3.UP, P.torso) * Vector3(0, 0, -1.8), 0.8)
+	var L := ["AmmoBox", "Medkit", ["BodyArmor", "FragGrenade", "Molotov", "Flashbang"].pick_random()]
+	for i in L.size():
+		W.spawn_pick(L[i], W.near_spot(at + Vector3(cos(i * 2.1), 0, sin(i * 2.1)) * 0.5, 0.1), randf() * TAU)
+	var g: String = Data.GUNS.keys().filter(func(k): return Data.GUNS[k].price > 0 and not k in ["Taser"]).pick_random()
+	var it := Item.make("gun", g)
+	W.add_child(it)
+	it.global_position = at + Vector3.UP * 0.7
+	P.mags[g] = int(P.mags.get(g, 0)) + Data.spares(g)
+	G.play("thud", at, 1.0)
+	G.fx.smoke(at, 3.0)
+	toast("In the crate: " + Data.GUNS[g].label)
 func win() -> void:
 	over = true
 	G.say("v_pilot_home" if heli_ok() else "v_disp_clear", true)
@@ -885,7 +1053,7 @@ func fail(why: String) -> void:
 		return
 	over = true
 	G.set_music("", "-")
-	toast("Mission failed.  " + why)
+	toast("You held %d waves" % maxi(0, int(stand.wave) - 1) if stand.size() else "Mission failed.  " + why)
 	await get_tree().create_timer(5.0).timeout
 	if mode == "play" and over:
 		to_hub()
@@ -1228,6 +1396,9 @@ func evac_spot() -> Vector3:
 func aboard() -> void:
 	toast("You're aboard. Hold on!")
 	heli.load_mates()
+	if is_instance_valid(dog) and not dog.yard:
+		dog.air = heli
+		dog.visible = true
 const LOOP := [Vector3(48, 0, 27), Vector3(56, 0, 38), Vector3(56, 0, 88), Vector3(48, 0, 98), Vector3(0, 0, 98), Vector3(-48, 0, 98), Vector3(-56, 0, 88), Vector3(-54.5, 0, 62), Vector3(-56, 0, 38), Vector3(-48, 0, 27), Vector3(0, 0, 26.5)]
 func car_down(c: Car, _who) -> void:
 	if patrol:
@@ -1602,11 +1773,18 @@ func fill_racks() -> void:
 			rack("gun", ["Handgun", "Smg", "Rifle", "Revolver"][j], Transform3D(Basis(Vector3.RIGHT, PI / 2) * Basis(Vector3(0, 1, 0), PI), Vector3(-9.05, 1.03, -9.6 - j * 3.0)))
 # the long board on the side wall: everything that does not fit behind the counter
 func east_wall() -> void:
-	if G.world.get_node_or_null("EastWall") == null:
+	board_up("EastWall", -21.4, -12.5, ["Hk416", "Ak47", "G36", "Aug", "Lr300", "Uzi", "Ump", "Svd", "Awp", "M82", "Kar98", "Winchester", "Mac10", "Spas", "Aa12", "Coach", "Pkm", "Gl06", "Rpg", "Minigun", "P90", "Mp7", "Aks74u", "GoldAk", "Usp", "Beretta", "Makarov", "Luger", "Python"])
+	board_up("EastWall2", -8.3, -0.12, ["Mosin", "Garand", "M14", "Fal", "M16", "Famas", "Tavor", "Honey", "Groza", "Vss", "Tommy", "Ppsh", "Mp40", "Vityaz", "Rpd", "M60", "Ks23", "Saiga", "M79", "Flamer", "Crossbow", "Skorpion", "M712", "Flint", "Cz75", "Ppk", "Snub", "Karambit", "Pan", "Tomahawk", "Machete", "Fireaxe", "Sledge", "Chainsaw"])
+func board_up(nm: String, z0: float, z1: float, L: Array) -> void:
+	if G.world.get_node_or_null(nm) == null:
 		var n := Node3D.new()
-		n.name = "EastWall"
+		n.name = nm
 		G.world.add_child(n)
-		for q in [["WoodPanel", Vector3(19.66, 1.98, -16.95), Vector3(0.08, 1.86, 8.9)], ["MetalDark", Vector3(19.55, 1.11, -16.95), Vector3(0.16, 0.04, 8.9)], ["MetalDark", Vector3(19.55, 1.56, -16.95), Vector3(0.16, 0.04, 8.9)], ["MetalDark", Vector3(19.55, 2.01, -16.95), Vector3(0.16, 0.04, 8.9)], ["MetalDark", Vector3(19.55, 2.46, -16.95), Vector3(0.16, 0.04, 8.9)]]:
+		var low := nm == "EastWall2"
+		var B := [["WoodPanel", Vector3(19.66, 1.76 if low else 1.98, (z0 + z1) * 0.5), Vector3(0.08, 2.30 if low else 1.86, z1 - z0)]]
+		for y in [0.66, 1.11, 1.56, 2.01] if low else [1.11, 1.56, 2.01, 2.46]:
+			B.append(["MetalDark", Vector3(19.55, y, (z0 + z1) * 0.5), Vector3(0.16, 0.04, z1 - z0)])
+		for q in B:
 			var m := MeshInstance3D.new()
 			var b := BoxMesh.new()
 			b.size = q[2]
@@ -1614,22 +1792,27 @@ func east_wall() -> void:
 			m.material_override = MT.get_mat(q[0])
 			m.position = q[1]
 			n.add_child(m)
-	var z := -21.2
+	var z := z0 + 0.2
 	var row := 0
-	for g in ["Hk416", "Ak47", "G36", "Aug", "Lr300", "Uzi", "Ump", "Svd", "Awp", "M82", "Kar98", "Winchester", "Mac10", "Spas", "Aa12", "Coach", "Pkm", "Gl06", "Rpg", "Minigun", "P90", "Mp7", "Aks74u", "GoldAk", "Usp", "Beretta", "Makarov", "Luger", "Python"]:
+	for g in L:
 		if not owns(g):
 			continue
+		var cold := Data.MELEE.has(g)
 		var a: AABB = G.mesh(g + ":body").get_aabb()
-		var fr: float = maxf(a.end.x, Data.GUNS[g].muzzle.x + (0.45 if g == "Rpg" else 0.0))
-		var l := fr - a.position.x + 0.09
-		if z + l > -12.55:
-			z = -21.2
+		var lie: bool = cold and g != "Chainsaw"  # blades and clubs lie on their side, handle to the left
+		var lo := a.position.y if lie else a.position.x
+		var fr: float = a.end.y if lie else a.end.x if cold else maxf(a.end.x, Data.GUNS[g].muzzle.x + (0.45 if g == "Rpg" else 0.0))
+		var l := fr - lo + 0.09
+		if z + l > z1 - 0.05:
+			z = z0 + 0.2
 			row += 1
-		rack("gun", g, Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(19.50, [2.24, 1.79, 1.34, 2.66][row % 4] - (0.02 if row < 3 else 0.0), z - a.position.x + 0.03)))
+		var y: float = ([2.24, 1.79, 1.34, 0.89] if nm == "EastWall2" else [2.24, 1.79, 1.34, 2.66])[row % 4] - (0.02 if row < 3 else 0.0)
+		var tb := Basis(Vector3.UP, -PI / 2)
+		rack("melee" if cold else "gun", g, Transform3D(tb * Basis(Vector3(0, 0, 1), -PI / 2) if lie else tb, Vector3(19.50, y, z - lo + 0.03)))
 		racks[-1].far = true
 		z += l
 func rack_tick(dt: float) -> void:
-	var near: bool = G.player.global_position.distance_squared_to(Vector3(17.5, 0, -17)) < 90.0
+	var close := [G.player.global_position.distance_squared_to(Vector3(17.5, 0, -17)) < 90.0, G.player.global_position.distance_squared_to(Vector3(17.5, 0, -2)) < 90.0]
 	for a in again.duplicate():  # knocked-out dummies come back
 		a[2] -= dt
 		if a[2] <= 0.0:
@@ -1639,6 +1822,7 @@ func rack_tick(dt: float) -> void:
 			dummy(a[1])
 	for r in racks:
 		if r.has("far"):
+			var near: bool = close[1 if r.t.origin.z > -9.0 else 0]
 			if r.it and is_instance_valid(r.it) and not r.it.used:
 				r.it.visible = near
 			elif not near:
@@ -1708,6 +1892,7 @@ func build_hub() -> void:
 	W.spawn_car("Skyline", Vector3(-12, 0.02, 24.0), PI)
 	W.spawn_car("Lowrider", Vector3(-19, 0.02, 24.0), PI)
 	W.star.set_point_disabled(0, false)
+	spawn_dog(W.near_spot(Vector3(3.4, 0, -7.6), 0.3), 0.5, true)
 	# the rest of the shift
 	for q in [["patrol", Vector3(-6.5, 0, -11.5), 0.6], ["detective", Vector3(6.2, 0, -12.4), -0.5], ["marksman", Vector3(-14.5, 0, -5.2), -1.9], ["breacher", Vector3(12.6, 0, -17.6), -2.2], ["patrol", Vector3(-8.0, 0, 7.8), 0.2]]:
 		var n: NPC = W.spawn_npc(q[0], W.near_spot(q[1], 0.3), q[2])
@@ -2065,7 +2250,7 @@ func tick_wrist(dt: float) -> void:
 	var o := ""
 	if mode == "play":
 		for q in goals:
-			o += ("✓ " if q.done else "") + goal_text(q) + (("  %d/%d" % [q.have, q.n]) if q.t in ["rescue", "defuse", "collect", "escort", "cover", "pit"] else ("  (%d left)" % hostiles().size()) if q.t == "clear" and not q.done else "") + (("  %d:%02d" % [int(q.time) / 60, int(q.time) % 60]) if q.t in ["hold", "defuse", "cover"] and not q.done else "") + "\n"
+			o += ("✓ " if q.done else "") + goal_text(q) + (("  %d/%d" % [q.have, q.n]) if q.t in ["rescue", "defuse", "collect", "escort", "cover", "pit", "valves"] else ("  (%d left)" % hostiles().size()) if q.t == "clear" and not q.done else "") + (("  %d:%02d" % [int(q.time) / 60, int(q.time) % 60]) if q.t in ["hold", "defuse", "cover", "valves"] and not q.done else "") + (("  %d:%02d" % [int(q.limit) / 60, int(q.limit) % 60]) if q.limit > 0.0 and not q.done else "") + (("\nWave %d, %d left" % [stand.wave, hostiles().size() + stand.todo.size() + queue.size()] if stand.rest <= 0.0 else "\nNext wave in %d" % int(ceil(stand.rest))) if q.t == "waves" and stand.size() else "") + "\n"
 	elif mode == "patrol":
 		o = patrol.words()
 	elif mode == "hub":
@@ -2081,7 +2266,7 @@ func tick_wrist(dt: float) -> void:
 	wl.ar.size.x = 300.0 * P.armor / P.max_armor()
 	wl.art.text = "Vest %d" % v[1]
 	wl.mag.text = v[2]
-	wl.magt.text = {"shell": "shells", "clip": "clips", "round": "rounds", "g40": "grenades", "belt": "boxes"}[Data.GUNS[g].get("feed", "shell")] if Data.loose(g) else "loaders" if Data.wheel(g) else "rockets" if g == "Rpg" else "spare mags"
+	wl.magt.text = {"shell": "shells", "clip": "clips", "round": "rounds", "g40": "grenades", "belt": "boxes", "ball": "balls"}[Data.GUNS[g].get("feed", "shell")] if Data.loose(g) else "loaders" if Data.wheel(g) else "rockets" if g == "Rpg" else "bolts" if g == "Crossbow" else "tanks" if g == "Flamer" else "spare mags"
 	wl.o.text = o
 	wrist.vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 func _physics_process(dt: float) -> void:

@@ -99,6 +99,7 @@ var beam: MeshInstance3D  # a sniper's laser
 var beam_t := 0.0
 var nades := 0
 var one_nade := false
+var jet: Node3D  # the flamethrower's flame
 static var arms := {}  # what this mission has loaded for each kind
 static var plain := false  # everybody with the usual gun (tests)
 static var loose: Array = []  # guns lying about that somebody unarmed could use
@@ -120,7 +121,7 @@ func setup(k: String, at: Vector3, y: float) -> NPC:
 		if not K.has("nade") and k in ["rifleman", "gunman", "operator", "heavy"] and randf() < 0.14 and int(G.opts.diff) > 0:
 			K.nade = "FragGrenade"
 			one_nade = true
-	team = "civ" if k == "civ" else "cop" if K.get("cop", false) else "crim"
+	team = "civ" if k in ["civ", "vip"] else "cop" if K.get("cop", false) else "crim"
 	var df: float = [0.8, 1.0, 1.2][clampi(int(G.opts.diff), 0, 2)]
 	hp = K.hp * (df if team == "crim" else 1.0)
 	max_hp = hp
@@ -180,6 +181,13 @@ static func dress(k: String) -> Dictionary:
 		if who in ["Male_Adult_17", "Male_Adult_18", "Male_Adult_04", "Delivery_Male_01", "Construction_Male_01", "Construction_Male_04"] and k != "heavy":
 			lk.veil = 2  # they already wear something on their head
 		lk.veil_c = Data.VEIL_C.pick_random() if k != "heavy" else Data.VEIL_C[0]
+	if k == "grizz":
+		lk.scale = 1.11
+	if k in ["inmate", "riot", "ox"]:
+		lk.suit = Vector3(0.52, 0.125, 0.010)
+		if k == "ox":
+			lk.scale = 1.13
+		return lk
 	if k != "civ" and not k in Data.BOSSES and not Data.KINDS[k].get("cop", false) and not k in ["cop", "suit", "elite", "gunner"] and not who.begins_with("N_"):
 		lk.tint = [Vector3.ONE, Vector3.ONE, Vector3(0.6, 0.6, 0.65), Vector3(0.85, 0.7, 0.6), Vector3(0.65, 0.75, 0.65)].pick_random()
 		lk.legs = [Vector3.ONE, Vector3(0.6, 0.6, 0.62), Vector3(0.8, 0.75, 0.65)].pick_random()
@@ -194,6 +202,18 @@ func arm(g: String) -> void:
 	gun_vis = Node3D.new()
 	att.add_child(gun_vis)
 	clip_n = Data.GUNS.get(g, {}).get("mag", 0)
+	if g == "Chainsaw":  # you hear them long before you see them
+		var a := AudioStreamPlayer3D.new()
+		a.stream = G.looped(G.stream("saw_idle"))
+		a.unit_size = 7.0
+		a.max_distance = 60.0
+		gun_vis.add_child(a)
+		a.name = "Noise"
+		a.play.call_deferred()
+	elif g == "Flamer":
+		jet = load("res://scripts/jet.gd").new()
+		gun_vis.add_child(jet)
+		jet.serve(self, Data.GUNS[g].muzzle)
 	for p in Gun.PARTS:
 		if G.models.guns.has(g + ":" + p):
 			var mi := MT.inst(G.mesh(g + ":" + p))
@@ -361,6 +381,8 @@ func _physics_process(dt: float) -> void:
 		led_tick(dt)
 	elif state == "jailed":
 		vel = Vector3.ZERO
+	elif state == "vip" and stun_t <= 0.0:
+		vip_tick(dt)
 	elif state == "calm" and stun_t <= 0.0:
 		calm_tick(dt)
 	elif state == "brawl" and stun_t <= 0.0:
@@ -573,7 +595,7 @@ func look_round() -> bool:
 	if any:
 		best = visible_d
 	for n in G.world.people:
-		if n.team != "cop" or not n.alive or n.body.ragged or n.on_rope:
+		if (n.team != "cop" and n.state != "vip") or not n.alive or n.body.ragged or n.on_rope:
 			continue
 		var d := global_position.distance_to(n.global_position)
 		if d * 1.3 > best or d > 34.0 or state == "guard" and d > 2.5 and (n.global_position - global_position).normalized().dot(fwd()) < 0.35:
@@ -1322,6 +1344,17 @@ func fight(dt: float) -> void:
 		else:
 			cool = randf_range(0.8, 1.6)
 	elif sees and not (phase == "hide" and low) and vel.length() < 3.0 and reload_t < 0.0 and cool <= 0.0 and see > 0.55 and absf(wrapf(atan2(d.x, d.z) - yaw, -PI, PI)) < 0.25:
+		if jet:
+			if fl > 7.4:
+				return
+			jet.push()
+			clip_n -= 1
+			cool = 0.05
+			burst -= 1
+			if burst <= 0:
+				burst = randi_range(18, 40)
+				cool = randf_range(0.7, 1.5)
+			return
 		if burst <= 0:
 			if not my_turn():
 				cool = randf_range(0.25, 0.6)
@@ -1425,14 +1458,18 @@ func shoot(P: Player, at := Vector3.INF) -> void:
 	e = (e + Vector3(randfn(0, sk), randfn(0, sk * 0.8), randfn(0, sk))).normalized()
 	if not G.world.ray(eye(), o, 1).is_empty():
 		o = eye()
-	G.play(GD.snd, o, 1.1, GD.get("pitch", 1.0), 9.0)
-	G.fx.muzzle(o, e, 1.4 if GD.get("pellets", 1) > 1 else 0.9)
+	G.play("supp" if GD.get("hush", false) else GD.snd, o, 1.1, GD.get("pitch", 1.0), 9.0)
+	G.fx.muzzle(o, e, 0.35 if GD.get("hush", false) else 1.4 if GD.get("pellets", 1) > 1 else 0.9)
 	G.world.fire(o, e, gun, self)
 	flinch = maxf(flinch, 0.25)
 	fl_q = Quaternion(Vector3.RIGHT, -0.16)
 func melee(dt: float) -> void:
 	melee_t += dt / 0.75
 	vel *= 0.8
+	if gun == "Chainsaw" and melee_hit and melee_t > 0.6 and melee_t < 0.9:  # it keeps biting
+		melee_hit = false
+		melee_t = 0.92
+		G.play("saw_rev", eye(), 1.0)
 	if melee_t > 0.42 and not melee_hit:
 		melee_hit = true
 		var P: Player = G.player
@@ -1611,7 +1648,10 @@ func cuff() -> void:
 		if G.game.patrol and not has_meta("hostage"):
 			state = "calm"
 			return
-		free_civ()
+		if kind == "vip":
+			follow()
+		else:
+			free_civ()
 		return
 	if state == "cuffed":
 		return
@@ -1640,12 +1680,35 @@ func free_civ() -> void:
 		go(G.world.spawn_at, 3.6)
 		dummy = false
 		team = "saved"
+# somebody you walk out: stays right behind you, drops to the floor when it gets loud
+func follow() -> void:
+	if state != "cower":
+		return
+	state = "vip"
+	G.play("cuff", center(), 0.8, 1.3)
+	G.game.toast("They're with you. Walk them to the light.")
+	G.ui("ui_ok")
+func vip_tick(dt: float) -> void:
+	think -= dt
+	var P: Player = G.player
+	var far := global_position.distance_to(P.feet())
+	if think <= 0.0:
+		think = 0.3
+		var at: Vector3 = P.feet() + Basis(Vector3.UP, P.torso) * Vector3(0.35, 0, 1.2)
+		if far > 2.0:
+			go(G.world.near_spot(at, 0.3), 4.6 if far > 6.0 else 3.4 if far > 3.4 else 1.8)
+		elif far < 1.5:
+			path = []
+	if vel.length() > 0.25:
+		yaw = lerp_angle(yaw, atan2(vel.x, vel.z), 1.0 - exp(-8.0 * dt))
+	elif far < 4.0:
+		face(P.feet(), dt, 3.0)
 func lady() -> bool:
 	return "Female" in str(body.look.get("who", ""))
 func stun(s: float) -> void:
 	if team == "cop":
 		s *= 0.3
-	if alive and not ride and not body.ragged and state not in ["surrender", "cuffed", "held", "freed", "led", "seated", "jailed"]:
+	if alive and not ride and not body.ragged and state not in ["surrender", "cuffed", "held", "freed", "led", "seated", "jailed", "vip"]:
 		state = "stun" if team == "crim" else state
 		stun_t = maxf(stun_t, s)
 		melee_t = -1
@@ -1667,7 +1730,7 @@ func tased() -> void:
 
 # ---- grabbed by the player
 func seize(h: Hand) -> void:
-	if state == "freed":
+	if state in ["freed", "vip"]:
 		return
 	if G.game.patrol and state in TAME and state != "surrender":
 		h.npc = null
@@ -2017,7 +2080,7 @@ func knock(v: Vector3, p: Vector3, secs: float) -> void:
 	reload_t = -1
 	path = []
 	strafe = Vector3.ZERO
-	if state != "cower" and state != "freed":
+	if state != "cower" and state != "freed" and state != "vip":
 		state = "down"
 	body.limp(vel + v, p)
 	down_t = secs

@@ -174,29 +174,35 @@ func pager(n: int, at: int, f: Callable, x: float, y: float, w: float) -> void:
 		skin(b, Color(0.105, 0.300, 0.680) if i == at else DEEP, Color(0.100, 0.200, 0.380), 11, BLUE if i == at else EDGE)
 		put(b, x + i * (bw + 10), y, bw, 40)
 func p_missions() -> void:
-	var M: Array = [Data.RAID] + Data.MISSIONS
+	# what you have not played yet of the newest ones comes first
+	var fresh := range(Data.NEW_FROM, Data.MISSIONS.size()).filter(func(q): return not G.save.done.has(str(q)))
+	var M: Array = [Data.RAID_ID, Data.STAND_ID] + fresh + range(Data.MISSIONS.size()).filter(func(q): return not q in fresh)
 	var pages := (M.size() + 11) / 12
 	mpage = clampi(mpage, 0, pages - 1)
 	var cw := 196.0
 	var ch := 192.0
 	for k in range(mpage * 12, mini(M.size(), mpage * 12 + 12)):
-		var m: Dictionary = M[k]
-		var i := k - 1 if k > 0 else Data.RAID_ID
+		var i: int = M[k]
+		var m: Dictionary = Data.RAID if i == Data.RAID_ID else Data.STAND if i == Data.STAND_ID else Data.MISSIONS[i]
 		var c := k - mpage * 12
 		var b := card((c % 4) * (cw + 11), (c / 4) * (ch + 8), cw, ch, func(): sel = i; draw(), i == sel)
-		image(pic("m_" + (m.map if not m.has("raid") else "Raid")), 6, 6, cw - 12, 112, b, true)
+		image(pic("m_" + ("Stand" if m.has("stand") else m.map if not m.has("raid") else "Raid")), 6, 6, cw - 12, 112, b, true)
 		var done: bool = G.save.done.has(str(i)) and not m.has("raid")
-		var tag := "New" if m.has("raid") else "Done" if done else "$%d" % m.pay
+		var tag := "Done" if done else "$%d" % m.pay
 		var tw := 30.0 + tag.length() * 13.0
-		flat(b, cw - tw - 14, 14, tw, 34, box(Color(0.05, 0.34, 0.18, 0.95) if done else Color(0.02, 0.03, 0.05, 0.86), 10, 0))
-		text(b, tag, cw - tw - 14, 17, 21, Color(0.70, 1.0, 0.80) if done else GOLD, true, tw, HORIZONTAL_ALIGNMENT_CENTER)
+		if not m.has("raid"):
+			flat(b, cw - tw - 14, 14, tw, 34, box(Color(0.05, 0.34, 0.18, 0.95) if done else Color(0.02, 0.03, 0.05, 0.86), 10, 0))
+			text(b, tag, cw - tw - 14, 17, 21, Color(0.70, 1.0, 0.80) if done else GOLD, true, tw, HORIZONTAL_ALIGNMENT_CENTER)
+		if i in fresh or m.has("stand") and not G.save.best.has(str(i)):
+			flat(b, 14, 14, 62, 34, box(Color(0.72, 0.10, 0.08, 0.95), 10, 0))
+			text(b, "NEW", 14, 17, 21, TXT, true, 62, HORIZONTAL_ALIGNMENT_CENTER)
 		text(b, m.title, 13, 122, 21, TXT, true, cw - 20).clip_text = true
-		text(b, "Anywhere in the city" if m.has("raid") else Data.MAPS[m.map].title if m.map != "Hub" else "Outside the yard", 13, 152, 16, DIM, false, cw - 20).clip_text = true
+		text(b, ("Best: wave %d" % int(G.save.best.get(str(i), 0)) if G.save.best.has(str(i)) else "Waves, until you drop") if m.has("stand") else "Anywhere in the city" if m.has("raid") else Data.MAPS[m.map].title if m.map != "Hub" else "Outside the yard", 13, 152, 16, DIM, false, cw - 20).clip_text = true
 	pager(pages, mpage, func(p): mpage = p; draw(), 0, 604, 817)
-	var m: Dictionary = Data.RAID if sel == Data.RAID_ID else Data.MISSIONS[sel]
+	var m: Dictionary = Data.RAID if sel == Data.RAID_ID else Data.STAND if sel == Data.STAND_ID else Data.MISSIONS[sel]
 	var X := 832.0
 	flat(main, X, 0, 468, 638, box(CARD, 18, 2, EDGE))
-	image(pic("m_" + (m.map if not m.has("raid") else "Raid")), X + 8, 8, 452, 206, null, true)
+	image(pic("m_" + ("Stand" if m.has("stand") else m.map if not m.has("raid") else "Raid")), X + 8, 8, 452, 206, null, true)
 	image(grad(Color(0.065, 0.090, 0.140, 0.0), Color(0.065, 0.090, 0.140, 1.0), true), X + 8, 110, 452, 106, null, true)
 	text(main, m.title, X + 26, 158, 40, TXT, true)
 	para(m.brief, X + 26, 216, 420, 23, Color(0.82, 0.87, 0.94))
@@ -205,7 +211,9 @@ func p_missions() -> void:
 		flat(main, X + 26, y + 5, 22, 22, box(Color(0, 0, 0, 0), 7, 3, BLUE))
 		text(main, G.game.goal_text(g), X + 60, y, 23, TXT)
 		y += 34
-	if G.save.best.has(str(sel)):
+	if G.save.best.has(str(sel)) and sel == Data.STAND_ID:
+		text(main, "Best run  %d waves" % int(G.save.best[str(sel)]), X + 60, y, 21, GREEN)
+	elif G.save.best.has(str(sel)):
 		text(main, "Best time  %d:%02d" % [int(G.save.best[str(sel)]) / 60, int(G.save.best[str(sel)]) % 60], X + 60, y, 21, GREEN)
 	flat(main, X + 24, 482, 420, 58, box(DEEP, 14, 2, EDGE))
 	for i in 3:
@@ -286,11 +294,12 @@ func p_report() -> void:
 	cta("Run it again", func(): G.game.start(r.i), 460, 650, 260, 62, 25)
 
 # ---- sandbox
+var spage := 0
 func p_sandbox() -> void:
 	var cats := ["Guns", "Melee", "People", "Cars", "Throwables", "Stuff", "Maps"]
 	flat(main, 0, 0, 1300, 66, box(DEEP, 16, 2, EDGE))
 	for i in cats.size():
-		var b := button(cats[i], func(): cat = cats[i]; draw(), 23, 180, 54)
+		var b := button(cats[i], func(): cat = cats[i]; spage = 0; draw(), 23, 180, 54)
 		var on: bool = cat == cats[i]
 		skin(b, Color(0.105, 0.300, 0.680) if on else DEEP, Color(0.100, 0.200, 0.380), 12, BLUE if on else DEEP)
 		put(b, 6 + i * 184.5, 6, 181, 54)
@@ -316,8 +325,13 @@ func p_sandbox() -> void:
 		"Maps":
 			for g in Data.MAPS:
 				L.append([Data.MAPS[g].title, "m_" + g, G.game.free_roam.bind(g)])
-	var cols := 5 if L.size() <= 10 else 6 if L.size() <= 18 else 8
-	var rows := maxi(2 if cols == 5 else 3, ceili(float(L.size()) / cols))
+	var sp := (L.size() + 31) / 32 if L.size() > 40 else 1
+	if sp > 1:
+		spage = clampi(spage, 0, sp - 1)
+		L = L.slice(spage * 32, spage * 32 + 32)
+		pager(sp, spage, func(p): spage = p; draw(), 792, 659, 300)
+	var cols := 8 if sp > 1 else 5 if L.size() <= 10 else 6 if L.size() <= 18 else 8
+	var rows := maxi(4 if sp > 1 else 2 if cols == 5 else 3, ceili(float(L.size()) / cols))
 	var cw := 1300.0 / cols
 	var ch := minf(560.0 / rows, 230.0)
 	for i in L.size():
@@ -327,7 +341,7 @@ func p_sandbox() -> void:
 		if p:
 			var place: bool = cat == "Maps"
 			image(p, 6 if place else 14, 6 if place else 10, cw - (20 if place else 36), ch - th - (24 if place else 28), b, place)
-		var l := text(b, L[i][0], 6, ch - th - 16, 23 if cols < 6 else 20 if cols < 8 else 17 if L[i][0].length() < 17 else 14, TXT, true, cw - 20, HORIZONTAL_ALIGNMENT_CENTER)
+		var l := text(b, L[i][0], 6, ch - th - 16, 23 if cols < 6 else 20 if cols < 8 else 17 if L[i][0].length() < 15 else 14, TXT, true, cw - 20, HORIZONTAL_ALIGNMENT_CENTER)
 		l.clip_text = true
 	put(button("Clear the area", func(): G.game.clear_area(), 23, 210, 58), 0, 650, 210, 58)
 	toggle("Can't be hurt", 222, 650, func(): return G.player.god, func(v): G.player.god = v, 266, 58)
@@ -402,6 +416,7 @@ func p_settings() -> void:
 			pick("Officers with you", "squad", [0, 1, 2, 3], ["Alone", "One", "Two", "Three"], L, s * 2)
 			opt("Suspects may fake giving up", "fake", X, s * 2)
 			pick("Gun recoil", "kick", [0.45, 1.0, 1.5], ["Light", "Strong", "Savage"], L, s * 3)
+			opt("Rex, your police dog, comes along", "k9", X, s * 3)
 		"Graphics":
 			var R := func(): G.game.graphics()
 			pick("Sharpness (next start)", "sharp", [0.8, 0.9, 1.0, 1.15, 1.3], ["Fastest", "Fast", "Normal", "Sharp", "Sharpest"], L, 0, R)
@@ -437,6 +452,7 @@ func bar(on: Control, tx: String, k: float, x: float, y: float, w: float) -> voi
 	flat(on, x + 84, y - 4, w - 84, 7, box(Color(0.15, 0.20, 0.30), 4, 0))
 	flat(on, x + 84, y - 4, maxf(7.0, (w - 84) * clampf(k, 0.0, 1.0)), 7, box(BLUE, 4, 0))
 var bench := ""  # what is on the workbench: a gun, or "officer"
+var gpage := 0
 func p_armoury() -> void:
 	if bench == "officer":
 		return p_officer()
@@ -447,10 +463,14 @@ func p_armoury() -> void:
 		tabs[Data.sort_of(g)][1].append(g)
 	apage = clampi(apage, 0, tabs.size() - 1)
 	for t in tabs.size():
-		var b := button(tabs[t][0], func(): apage = t; draw(), 20, 180, 52)
+		var b := button(tabs[t][0], func(): apage = t; gpage = 0; draw(), 20, 180, 52)
 		skin(b, Color(0.105, 0.300, 0.680) if t == apage else DEEP, Color(0.100, 0.200, 0.380), 12, BLUE if t == apage else EDGE)
 		put(b, t * 188.0, 0, 180, 52)
 	var L: Array = tabs[apage][1]
+	var gp := (L.size() + 9) / 10
+	gpage = clampi(gpage, 0, gp - 1)
+	L = L.slice(gpage * 10, gpage * 10 + 10)
+	pager(gp, gpage, func(p): gpage = p; draw(), 784, 659, 300)
 	var cw := 253.0
 	for i in L.size():
 		var g: String = L[i]
@@ -464,7 +484,7 @@ func p_armoury() -> void:
 		image(pic("i_" + g), x + 12, y + 6, cw - 24, 112)
 		text(main, d.label, x + 16, y + 112, 22, TXT, true, cw - 32).clip_text = true
 		if gun:
-			bar(main, "Damage", (d.dmg * d.get("pellets", 1) if d.dmg > 0.0 or not g in ["Rpg", "Gl06"] else 165.0) / 165.0, x + 16, y + 158, cw - 32)
+			bar(main, "Damage", (d.dmg * d.get("pellets", 1) if d.dmg > 0.0 or not g in ["Rpg", "Gl06", "M79", "Flamer"] else 165.0) / 165.0, x + 16, y + 158, cw - 32)
 			bar(main, "Speed", 0.085 / d.rate, x + 16, y + 176, cw - 32)
 			bar(main, "Holds", sqrt(d.mag / 100.0), x + 16, y + 194, cw - 32)
 		else:
@@ -577,7 +597,7 @@ func p_bench() -> void:
 	put(button("Back", func(): bench = ""; draw(), 26, 200, 62), 0, 646, 200, 62)
 	put(button("Strip it back", func(): G.save.fit.erase(g); G.write(); G.game.refit(g); draw(), 24, 220, 62), 214, 646, 220, 62)
 	var T := Data.tuned(g, f)
-	bar(main, "Damage", (T.dmg * T.get("pellets", 1) if not bench in ["Rpg", "Gl06"] else 165.0) / 165.0, 470, 662, 250)
+	bar(main, "Damage", (T.dmg * T.get("pellets", 1) if not bench in ["Rpg", "Gl06", "M79", "Flamer"] else 165.0) / 165.0, 470, 662, 250)
 	bar(main, "Holds", sqrt(T.mag / 100.0), 470, 690, 250)
 	bar(main, "Speed", 0.085 / T.rate, 770, 662, 250)
 	bar(main, "Kick", T.kick / 3.0, 770, 690, 250)

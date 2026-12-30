@@ -16,7 +16,7 @@ func _ready() -> void:
 	ok(seen.size() > 22, "they turn up with %d different guns" % seen.size())
 	for k in Data.ARMS:
 		for g in Data.ARMS[k]:
-			ok(Data.GUNS.has(g), "%s exists" % g) if not Data.GUNS.has(g) else null
+			ok(Data.GUNS.has(g) or Data.MELEE.has(g), "%s exists" % g) if not (Data.GUNS.has(g) or Data.MELEE.has(g)) else null
 	game.start(0)
 	while game.mode != "play":
 		await get_tree().process_frame

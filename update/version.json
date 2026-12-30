@@ -1,33 +1,43 @@
 {
- "version": "4.3",
- "build": 12,
+ "version": "4.4",
+ "build": 13,
  "base": 4,
- "notes": "Patrol shift: pull cars over, search, arrest and lock them up, radio calls and ranks. Reloading and grips fixed on every gun.",
+ "notes": "Four new maps, eight new missions, 27 new guns, a chainsaw, Rex the police dog, Last Stand wave mode, rain, snow and fire.",
  "parts": [
   {
-   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b12/patch0.pck",
-   "sha256": "b88acd3a02b6033c196be343bdd23be1c3cd7c1f0a9a75579edba751407aa1a1",
-   "size": 92994648
+   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b13/patch0.pck",
+   "sha256": "a52717d0ce33a69b9d5bc8a17c5810d621d27ab6202ff2c7799a710b3aeb7631",
+   "size": 93694940
   },
   {
-   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b12/patch1.pck",
-   "sha256": "6bf12ca2f36435c6b67fd35f374bc3558b401adf7ae3b03920d5ef0ecc1e3c57",
-   "size": 93897992
+   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b13/patch1.pck",
+   "sha256": "874edc172371164fbcea1fdd1d15100e1e7eaf01c760f4c66e4688c4163b3a51",
+   "size": 94288348
   },
   {
-   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b12/patch2.pck",
-   "sha256": "4d6ce17f0ae2152cfd8984c53e197ed12c94bf2a5116c5bd00d34a5b4a6887c9",
-   "size": 94315260
+   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b13/patch2.pck",
+   "sha256": "d002b7305eb68230751cf49947260143230e033d4aa13c700bf61ec3e495c2d1",
+   "size": 94007588
   },
   {
-   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b12/patch3.pck",
-   "sha256": "0e6edf8b9048156d49a3fc1e17770a971378026ec13f0344ea23fbd4b626ff9c",
-   "size": 92470908
+   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b13/patch3.pck",
+   "sha256": "555de19868d46ab3e985ed83fc99e549b69a5ecbeb2411dab9b1df6d8f21e69e",
+   "size": 94238984
   },
   {
-   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b12/patch4.pck",
-   "sha256": "9c1f5e91ff6b9e08ca233b2eafc58e51f3fc562cdd98170c6ecb0b603240d625",
-   "size": 83367608
+   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b13/patch4.pck",
+   "sha256": "e34075ef8bd6fccdad0037834b3dbdfb1aaa77df5fe56f2c4fd0673fb574e73f",
+   "size": 91177356
+  },
+  {
+   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b13/patch5.pck",
+   "sha256": "4b50e3bf096d5f896a7deb32522279be8ef7e1d74a3924dffd8c0a99efbf2ebb",
+   "size": 72744388
+  },
+  {
+   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b13/patch6.pck",
+   "sha256": "673036b838f7224e27cd62f7369ed5ae8f1213be42482736549fd5c2fa0557f7",
+   "size": 44197716
   }
  ],
  "apk": "https://github.com/cheetdoug-wq/viper-district-vr/raw/main/ViperDistrictVR.apk",
