@@ -7,9 +7,14 @@ func _ready() -> void:
 	var B := R if lft else L
 	P.teleport(Vector3(-1, 0.02, -10.0), 0.0)
 	await wait(6)
+	# bare: nothing but the gun and the hands, which draws many times faster
+	for q in G.world.get_children():
+		if q is Node3D and q != P and not q is WorldEnvironment:
+			q.visible = false
+	game.toast_l.visible = false
 	var c := Camera3D.new()
 	c.near = 0.01
-	c.fov = 38
+	c.fov = 30
 	add_child(c)
 	for g in OS.get_environment("HG").split(","):
 		if OS.get_environment("FIT") != "":

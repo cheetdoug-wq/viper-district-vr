@@ -107,7 +107,7 @@ func _ready() -> void:
 	body.play("none_idle", 0.0)
 	for m in body.meshes:
 		m.custom_aabb = AABB(Vector3(-3, -3, -3), Vector3(6, 6, 6))
-		m.lod_bias = 1.0
+		m.lod_bias = 6.0  # simplified hands get holes and spikes
 	# right hip, left hip, right back, left back, chest left, chest right, ammo at the back of the belt, left and right
 	for d in [["hip", 0.215, 0.545, 0.0], ["hip", -0.215, 0.545, 0.0], ["back", 0.17, 0.90, 0.13], ["back", -0.17, 0.90, 0.13], ["chest", -0.10, 0.765, -0.13], ["chest", 0.10, 0.765, -0.13], ["belt", -0.14, 0.565, 0.16], ["belt", 0.14, 0.565, 0.16]]:
 		slots.append({"i": slots.size(), "t": d[0], "at": Vector3(d[1], d[2], d[3]), "item": null})

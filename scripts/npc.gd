@@ -255,8 +255,9 @@ func center() -> Vector3:
 	return body.at("Spine2")
 func fwd() -> Vector3:
 	return Vector3(sin(yaw), 0, cos(yaw))
+const TAME := ["surrender", "cuffed", "led", "seated", "jailed", "calm"]
 func hostile() -> bool:
-	return alive and team == "crim" and state not in ["surrender", "cuffed"]
+	return alive and team == "crim" and state not in TAME
 func cuffable() -> bool:
 	return alive and not body.ragged and (state == "surrender" or state == "cower" or (team == "crim" and state == "stun"))
 func anim_class() -> String:
@@ -310,7 +311,7 @@ func pick_anim() -> void:
 				body.play(c + ("_run" if v > 2.6 else "_walk"))
 var owed := 0.0
 func _physics_process(dt: float) -> void:
-	if gone:
+	if gone or state == "seated":
 		return
 	if visible_d > 22.0 and alive and not body.ragged and on_rope == null and ride == null and lit <= 0.0 and body.spurts.is_empty() and state != "held":
 		owed += dt  # far off nobody sees them think less often
@@ -356,6 +357,14 @@ func _physics_process(dt: float) -> void:
 		vel = Vector3.ZERO
 	elif state == "held":
 		held_tick(dt)
+	elif state == "led":
+		led_tick(dt)
+	elif state == "jailed":
+		vel = Vector3.ZERO
+	elif state == "calm" and stun_t <= 0.0:
+		calm_tick(dt)
+	elif state == "brawl" and stun_t <= 0.0:
+		brawl_tick(dt)
 	elif stun_t > 0.0:
 		stun_t -= dt
 		vel = Vector3.ZERO
@@ -365,7 +374,7 @@ func _physics_process(dt: float) -> void:
 				give_up()
 	elif state in ["surrender", "cuffed", "cower"]:
 		vel = Vector3.ZERO
-		if state == "cower" and visible_d < 6.0 and talk_t < G.now and G.game.mode == "play" and lady():
+		if state == "cower" and visible_d < 6.0 and talk_t < G.now and G.game.live() and lady():
 			talk_t = G.now + randf_range(9.0, 20.0)
 			if G.world.clear(eye(), G.player.eye()):
 				G.play("v_civ_%s_0" % ["help", "noshoot", "guns"].pick_random(), eye(), 0.9, pitch, 4.0, 2.5)
@@ -421,6 +430,10 @@ func animate(dt: float) -> void:
 		body.twist("Spine1", Quaternion.IDENTITY.slerp(fl_q, sin(flinch * PI) * 0.6))
 	if state in ["held", "stun"]:
 		body.twist("Spine1", Quaternion(Vector3(0, 0, 1), sin(t * 9.0) * 0.06))
+	elif state == "led":  # wrists together behind the back
+		for q in [["Left", 1.0], ["Right", -1.0]]:
+			body.twist(q[0] + "Arm", Quaternion(Vector3.RIGHT, 0.42))
+			body.twist(q[0] + "ForeArm", Quaternion(Vector3(0, 0, 1), -1.05 * q[1]) * Quaternion(Vector3.RIGHT, 0.35))
 
 # ---- walking
 func go(to: Vector3, s: float) -> void:
@@ -493,6 +506,8 @@ func move(dt: float) -> void:
 		return
 	n.y = move_toward(global_position.y, g, dt * 4.0) if g > global_position.y - 0.7 else g
 	global_position = n
+	if state in TAME and state != "calm":
+		return
 	for d in G.world.doors:
 		if d.global_position.distance_squared_to(global_position) < 2.5 and absf(d.a) < d.lim * 0.7 and d.held == null:
 			if d.locked and d.global_position.distance_squared_to(global_position) < 1.1 and state != "guard":
@@ -528,7 +543,7 @@ func hop_off() -> void:
 	knock(v * 0.8 + Vector3(randf_range(-1.5, 1.5), 2.5, randf_range(-1.5, 1.5)), center(), 2.5)
 func can_see() -> bool:
 	var P: Player = G.player
-	if not P.alive or P.god and G.game.mode != "play" and dummy:
+	if not P.alive or P.god and not G.game.live() and dummy:
 		return false
 	var e := eye()
 	var h := P.eye()
@@ -606,7 +621,7 @@ func squad_tick(dt: float) -> void:
 			radio("contact", 9.0)
 		if foe:
 			talk_t = 4.0
-		elif talk_t < 0.0 and talk_t > -0.3 and G.game.hostiles().size() and G.game.mode == "play":
+		elif talk_t < 0.0 and talk_t > -0.3 and G.game.hostiles().size() and G.game.live():
 			radio("moving" if randf() < 0.5 else "clear", 14.0)
 			talk_t = -1.0
 		if job and (not is_instance_valid(job) or not job.cuffable() or job.held_by):
@@ -1151,6 +1166,9 @@ func try_flank() -> void:
 			flank_t = 11.0
 			return
 func alarm(at: Vector3) -> void:
+	if state == "calm" and team == "civ" and alive:
+		scared(at)
+		return
 	if state == "guard" and alive and not dummy and team == "crim":
 		state = "alert"
 		cower_t = 0
@@ -1444,6 +1462,111 @@ func blocked(P: Player) -> bool:
 	return false
 
 # ---- giving up
+# ---- people on the street who have nothing to do with it (yet)
+var talk := false  # standing here talking to you
+var calm_t := 0.0
+var fright := 0.0
+var pal: NPC = null
+func calm_tick(dt: float) -> void:
+	fright = maxf(0.0, fright - dt)
+	if pi_ < path.size():
+		if vel.length() > 0.2:
+			yaw = lerp_angle(yaw, atan2(vel.x, vel.z), 1.0 - exp(-6.0 * dt))
+		return
+	vel *= 0.8
+	if talk:
+		if visible_d < 6.0:
+			face(G.player.feet(), dt, 4.0)
+		return
+	calm_t -= dt
+	if calm_t <= 0.0:
+		calm_t = randf_range(1.0, 7.0) if randf() < 0.4 else 0.0
+		for i in 8:
+			var a := yaw + randf_range(-0.9, 0.9) * (1.0 + i * 0.4)
+			var q: Vector3 = global_position + Vector3(sin(a), 0, cos(a)) * randf_range(9.0, 20.0)
+			var c: int = G.world.cell(q, global_position.y, 0.3)
+			if c >= 0 and G.world.cells[c].y > 0.08:  # stay on the pavement
+				go(G.world.cells[c], randf_range(1.15, 1.6))
+				return
+func scared(at: Vector3) -> void:
+	if fright > 0.0 or talk:
+		return
+	fright = 9.0
+	var d := (global_position - at) * Vector3(1, 0, 1)
+	d = d.normalized() if d.length() > 0.1 else fwd()
+	go(G.world.near_spot(global_position + d.rotated(Vector3.UP, randf_range(-0.6, 0.6)) * 26.0, 4.0), 3.9)
+	if lady() and randf() < 0.5:
+		G.play("v_civ_scream_0", eye(), 0.9, pitch, 6.0, 2.0)
+# somebody you took for harmless
+func turn_bad(g: String, what: String) -> void:
+	for k in Data.KINDS.thug:
+		if k != "name":
+			K[k] = Data.KINDS.thug[k]
+	team = "crim"
+	talk = false
+	voice = "nova" if lady() else "callum"
+	morale = 0.45 + randf_range(-0.15, 0.15)
+	hp = 90.0
+	max_hp = hp
+	last = G.player.feet()
+	if what == "run":
+		state = "flee"
+		flee_n = 0
+		go(G.world.far_spot(global_position, G.player.feet()), 4.2)
+		return
+	if g != "":
+		arm(g)
+		G.play("slide_back", center(), 0.8)
+	state = "fight"
+	see = 1.0
+	cool = 1.0
+	path = []
+func led_tick(dt: float) -> void:
+	vel = Vector3.ZERO
+	if held_by == null:
+		return
+	if not is_instance_valid(held_by) or held_by.npc != self:
+		held_by = null
+		return
+	var d: Vector3 = (held_by.palm_goal().origin - body.at("Spine2")) * Vector3(1, 0, 1)
+	var l := d.length()
+	if l > 1.6:  # slipped out of your hand
+		held_by.npc = null
+		held_by = null
+		G.game.patrol.released(self)
+		return
+	if l > 0.30:
+		vel = d.normalized() * minf((l - 0.30) * 9.0, 3.6)
+	yaw = lerp_angle(yaw, G.player.head_yaw() + PI, 1.0 - exp(-5.0 * dt))
+func brawl_tick(dt: float) -> void:
+	if pal == null or not is_instance_valid(pal) or not pal.alive or pal.state != "brawl":
+		vel *= 0.8
+		face(G.player.feet(), dt)
+		cower_t += dt
+		if cower_t > 1.5:
+			state = "fight"
+			see = 1.0
+			last = G.player.feet()
+		return
+	face(pal.global_position, dt)
+	var d: Vector3 = (pal.global_position - global_position) * Vector3(1, 0, 1)
+	vel = d.normalized() * clampf((d.length() - 0.95) * 3.0, -1.2, 2.5)
+	if melee_t >= 0.0:
+		var was := melee_t
+		melee_t += dt / 0.75
+		if was < 0.42 and melee_t >= 0.42 and d.length() < 1.5:
+			pal.flinch = 1.0
+			pal.fl_q = Quaternion(Vector3(-0.8, randf_range(-1, 1), 0).normalized(), 0.6)
+			G.play("hit", pal.center(), 0.8)
+			if randf() < 0.3:
+				pal.say("pain")
+		if melee_t >= 1.0:
+			melee_t = -1.0
+			cool = randf_range(0.3, 1.6)
+	elif cool <= 0.0 and d.length() < 1.4:
+		melee_t = 0.0
+		body.play("baton_melee", 0.08, 0.0)
+
 func heard_shout(from: Vector3, dir: Vector3) -> void:
 	if not hostile() or dummy:
 		return
@@ -1463,13 +1586,13 @@ func heard_shout(from: Vector3, dir: Vector3) -> void:
 		morale -= 0.14
 		cool = maxf(cool, randf_range(0.5, 1.1))  # it throws them off all the same
 func give_up() -> void:
-	if ride or not alive or state in ["surrender", "cuffed"] or team != "crim" or dummy:
+	if ride or not alive or state in TAME or team != "crim" or dummy:
 		return
 	drop_gun()
 	drop_shield()
 	beam_off()
 	state = "surrender"
-	if G.opts.fake and G.game.mode == "play" and not K.get("boss", false) and kind != "driver" and hp > max_hp * 0.3 and randf() < [0.0, 0.07, 0.16][clampi(int(G.opts.diff), 0, 2)]:
+	if G.opts.fake and G.game.live() and not K.get("boss", false) and kind != "driver" and hp > max_hp * 0.3 and randf() < [0.0, 0.07, 0.16][clampi(int(G.opts.diff), 0, 2)]:
 		fake_t = randf_range(2.2, 5.0)
 	stun_t = 0
 	melee_t = -1
@@ -1485,6 +1608,9 @@ func flee() -> void:
 	go(G.world.far_spot(global_position, G.player.feet()), K.speed * 1.1)
 func cuff() -> void:
 	if team == "civ":
+		if G.game.patrol and not has_meta("hostage"):
+			state = "calm"
+			return
 		free_civ()
 		return
 	if state == "cuffed":
@@ -1519,7 +1645,7 @@ func lady() -> bool:
 func stun(s: float) -> void:
 	if team == "cop":
 		s *= 0.3
-	if alive and not ride and not body.ragged and state not in ["surrender", "cuffed", "held", "freed"]:
+	if alive and not ride and not body.ragged and state not in ["surrender", "cuffed", "held", "freed", "led", "seated", "jailed"]:
 		state = "stun" if team == "crim" else state
 		stun_t = maxf(stun_t, s)
 		melee_t = -1
@@ -1542,6 +1668,17 @@ func tased() -> void:
 # ---- grabbed by the player
 func seize(h: Hand) -> void:
 	if state == "freed":
+		return
+	if G.game.patrol and state in TAME and state != "surrender":
+		h.npc = null
+		if state in ["cuffed", "led"]:  # take them by the arm
+			state = "led"
+			held_by = h
+			h.npc = self
+			col.disabled = false
+			G.game.patrol.led(self)
+		elif state == "calm":
+			G.game.patrol.touch(self, h)
 		return
 	if team == "cop":
 		h.npc = null
@@ -1603,6 +1740,10 @@ func held_tick(dt: float) -> void:
 		morale += 0.1
 func let_go(v: Vector3) -> void:
 	held_by = null
+	if state in ["led", "calm", "jailed", "seated"]:
+		if state == "led":
+			G.game.patrol.released(self)
+		return
 	if not alive or body.ragged:
 		return
 	state = "fight" if team == "crim" else "cower"
@@ -1614,7 +1755,7 @@ func let_go(v: Vector3) -> void:
 
 # ---- getting hurt
 func hit(h: Dictionary) -> void:
-	if gone:
+	if gone or state == "seated":
 		return
 	var dmg: float = h.dmg
 	var seg: int = h.seg
@@ -1652,7 +1793,7 @@ func hit(h: Dictionary) -> void:
 		armor -= a
 		real -= a
 		G.play("clang", h.p, 0.4, 0.7)
-	if stay and G.game.mode != "play":
+	if stay and not G.game.live():
 		flinch = 1.0
 		return
 	hp -= real
@@ -1666,7 +1807,7 @@ func hit(h: Dictionary) -> void:
 	if state in ["guard", "alert", "flee"] and team == "crim" and not dummy:
 		last = G.player.feet()
 		spot()
-	if state == "surrender" and h.get("mine", false) and mel == false and fake_t < 0.0:
+	if state in ["surrender", "led"] and h.get("mine", false) and mel == false and fake_t < 0.0:
 		oops()
 		G.game.toast("They had already given up")
 	morale -= real * 0.004
@@ -1677,6 +1818,9 @@ func hit(h: Dictionary) -> void:
 		return
 	if randf() < 0.55:
 		say("pain", true)
+	if state == "calm":
+		talk = false
+		scared(h.p - d)
 	if h.get("car", false):
 		knock(d * float(h.force) * 0.05, h.p, 3.0)
 		return
@@ -1911,6 +2055,11 @@ func get_up() -> void:
 	body.rise(yaw, global_position)
 	col.disabled = false
 	vel = Vector3.ZERO
+	if state == "down" and team == "civ":
+		state = "calm"
+		scared(G.player.feet())
+		pick_anim()
+		return
 	if state == "down":
 		state = "fight" if team == "crim" else "alert"
 		see = 0.6

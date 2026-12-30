@@ -10,6 +10,16 @@ Breach locked doors, shout suspects down, watch for the ones who fake it, cuff t
 
 26 missions and random raids across 14 maps, 46 guns you load by hand, a sandbox, and a precinct to walk around in.
 
+## New in 4.3
+
+- **Patrol shift:** get in your cruiser and go to work downtown. There's traffic on the road and people on the pavement now. Menu > Patrol.
+- **Pull people over:** sit behind a car and hit the siren. Walk to the window, check the name with dispatch, order them out, and search them or the boot with your own hands. Most are fine. Some run, some drive off, some pull a gun.
+- **Radio calls:** robberies, street fights, stolen cars, hostages, car chases, shots fired, knives and wanted suspects, in a different order every time.
+- **Book them:** cuff them, walk them by the arm to your back seat, drive to custody and lock them in a cell.
+- **Ranks:** work your way from rookie to chief. Every promotion comes with cash, a gun and something for your car or uniform.
+- **Reloading fixed:** on the AK and a dozen other guns the wrong part moved. Now it's the bolt, the charging handle or the slide, as it should be.
+- **Hands fixed:** they wrap round every gun again, from underneath. No more thumbs folding through the hand, fingers sticking up or glove spikes, and the light falls on your gloves properly.
+
 ## New in 4.2
 
 - **29 new guns:** USP, Beretta, Makarov, Luger, Python, Uzi, MAC-10, P90, UMP, MP7, HK416, AKS-74U, AK-47, a golden AK, AUG, G36K, LR-300, SVD, AWP, Kar98k, Winchester, M82, SPAS-12, coach gun, AA-12, PKM, minigun, grenade launcher and RPG-7. Plus a katana and a kukri. They hang on the new gun wall in the yard, and the armoury has a page for each kind.

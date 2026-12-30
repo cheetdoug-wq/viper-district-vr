@@ -46,6 +46,9 @@ var xr: XRInterface
 var sim := false
 var beacon: MeshInstance3D
 var paused := false
+var patrol: Node = null  # the shift you are on (scripts/patrol.gd)
+func live() -> bool:
+	return mode in ["play", "patrol"]
 var tip: Label3D
 var autosave := 0.0
 var intro := false
@@ -68,6 +71,11 @@ func settle() -> void:
 				if not G.save[k].has("99"):
 					G.save[k]["99"] = G.save[k]["10"]
 				G.save[k].erase("10")
+	var pt = was.get("save", {}).get("patrol", {})
+	G.save["patrol"] = {"xp": 0, "shifts": 0, "booked": 0, "stops": 0, "calls": 0}
+	for k in G.save.patrol:
+		if pt is Dictionary and pt.has(k):
+			G.save.patrol[k] = maxi(0, int(pt[k]))
 	if v < 5 and Updater.store() and int(G.opts.gore) == 1:  # the Meta version used to hold it back
 		G.opts.gore = 2
 	G.save["v"] = 5
@@ -154,7 +162,7 @@ func tick_eco(rt: float) -> void:
 	eco_t += rt
 	if eco_t > 1.0:
 		eco_t = 0.0
-		if xr and xr.is_initialized() and mode in ["play", "free", "hub"] and not paused:
+		if xr and xr.is_initialized() and mode in ["play", "free", "hub", "patrol"] and not paused:
 			behind = behind + 1 if Engine.get_frames_per_second() < G.rate * 0.9 else maxi(0, behind - 1)
 			if behind >= 3 and strain < 2:
 				strain += 1
@@ -283,6 +291,9 @@ func load_place(n: String, m: String) -> void:
 		slow_on = false
 	while P.fade < 0.99:
 		await get_tree().process_frame
+	if patrol:
+		patrol.finish()
+		patrol = null
 	for h in [P.L, P.R]:
 		h.item = null
 		h.limb = null
@@ -392,6 +403,33 @@ func to_hub() -> void:
 		tour_t = 1.5
 		console.page = "calibrate"
 		console.draw()
+# a shift on the street: goes on for as long as you like
+func start_patrol() -> void:
+	if mode in ["load", "setup"]:
+		return
+	report = {}
+	remember()
+	mission = -1
+	M = {"map": "Downtown", "title": "Patrol", "pay": 0, "pits": 1, "enemies": {"thug": 3, "runner": 2, "bruiser": 2, "gunman": 2, "shotgunner": 1, "driver": 2, "patrol": 2}, "goals": [{"t": "chase"}]}
+	goals = []
+	await load_place("Downtown", "setup")
+	await stock()
+	var P: Player = G.player
+	P.endless = false
+	P.god = false
+	shots = 0
+	wrong = 0
+	men = 0
+	kills = 0
+	arrests = 0
+	saved = 0
+	lost = 0
+	clock = 0
+	over = false
+	patrol = load("res://scripts/patrol.gd").new()
+	add_child(patrol)
+	await patrol.begin()
+	mode = "patrol"
 func free_roam(n: String) -> void:
 	if mode in ["load", "setup"]:
 		return
@@ -863,6 +901,9 @@ func player_down() -> void:
 		return
 	toast("You went down. Back on your feet in a second.")
 	await get_tree().create_timer(3.0).timeout
+	if mode == "patrol":
+		patrol.after_down()
+		return
 	if mode in ["hub", "free"]:
 		G.player.revive()
 		G.player.teleport(G.world.spawn_at + Vector3.UP * 0.05, G.world.spawn_yaw)
@@ -877,12 +918,16 @@ func killed(n: NPC, h: Dictionary) -> void:
 		return
 	if n.team != "crim":
 		lost += 1
+		if patrol:
+			patrol.lost_civ(n)
 		toast("A civilian is dead.")
 		G.cash(-200, "civilian killed")
 		return
 	kills += 1
 	G.save.kills = int(G.save.kills) + 1
-	if mode == "play":
+	if patrol:
+		patrol.killed(n)
+	if live():
 		G.cash(int(n.K.cash))
 		if randf() < 0.25:
 			G.say("v_disp_down")
@@ -891,7 +936,9 @@ func killed(n: NPC, h: Dictionary) -> void:
 func arrested(n: NPC) -> void:
 	arrests += 1
 	G.save.arrests = int(G.save.arrests) + 1
-	if mode == "play":
+	if patrol:
+		patrol.arrested(n)
+	if live():
 		G.cash(int(n.K.cash) * 2, "arrest")
 		G.say("v_disp_arrest") if randf() < 0.6 else G.play("v_officer_arrest_%d" % (randi() % 2), G.player.eye(), 1.0)
 func rescued(_n: NPC) -> void:
@@ -979,7 +1026,7 @@ func road_unit(c: Car) -> void:
 	unit.seat_crew(Data.CAST.patrol.pick_random())
 	unit.wake()
 func unit_stopped(c: Car) -> void:
-	if mode != "play" or not is_instance_valid(c) or c.dead:
+	if not live() or not is_instance_valid(c) or c.dead:
 		return
 	c.seat_crew("")
 	c.driver = null
@@ -1183,6 +1230,9 @@ func aboard() -> void:
 	heli.load_mates()
 const LOOP := [Vector3(48, 0, 27), Vector3(56, 0, 38), Vector3(56, 0, 88), Vector3(48, 0, 98), Vector3(0, 0, 98), Vector3(-48, 0, 98), Vector3(-56, 0, 88), Vector3(-54.5, 0, 62), Vector3(-56, 0, 38), Vector3(-48, 0, 27), Vector3(0, 0, 26.5)]
 func car_down(c: Car, _who) -> void:
+	if patrol:
+		patrol.car_down(c)
+		return
 	if c in escorts:
 		toast("Escort down" if not escorts.all(func(q): return q.dead) else "Both escorts down")
 		G.cash(150, "escort stopped")
@@ -1806,7 +1856,7 @@ func toggle_menu() -> void:
 			open_menu()
 func open_menu() -> void:
 	menu = Menu.new()
-	menu.page = "sandbox" if mode == "free" else "report" if mode == "play" and over and report.size() else "missions"
+	menu.page = "patrol" if mode == "patrol" else "sandbox" if mode == "free" else "report" if mode == "play" and over and report.size() else "missions"
 	menu.cal = 0
 	add_child(menu)
 	menu.open_up()
@@ -1828,7 +1878,7 @@ func close_menu() -> void:
 		G.ui("ui_back", 0.6)
 func tick_laser() -> void:
 	var P: Player = G.player
-	var pans := [menu] if menu else [console] if console and P.eye().distance_to(console.global_position) < 6.5 else []
+	var pans := [menu] if menu else [console] if console and P.eye().distance_to(console.global_position) < 6.5 else [patrol.pad] if patrol and patrol.pad and patrol.pad.visible else []
 	for i in 2:
 		var h: Hand = [P.L, P.R][i]
 		var L: Array = lasers[i]
@@ -2016,6 +2066,8 @@ func tick_wrist(dt: float) -> void:
 	if mode == "play":
 		for q in goals:
 			o += ("✓ " if q.done else "") + goal_text(q) + (("  %d/%d" % [q.have, q.n]) if q.t in ["rescue", "defuse", "collect", "escort", "cover", "pit"] else ("  (%d left)" % hostiles().size()) if q.t == "clear" and not q.done else "") + (("  %d:%02d" % [int(q.time) / 60, int(q.time) % 60]) if q.t in ["hold", "defuse", "cover"] and not q.done else "") + "\n"
+	elif mode == "patrol":
+		o = patrol.words()
 	elif mode == "hub":
 		o = "Precinct 17 yard\nMenu button opens the menu anywhere"
 	elif mode == "free":
@@ -2035,6 +2087,8 @@ func tick_wrist(dt: float) -> void:
 func _physics_process(dt: float) -> void:
 	if mode == "play" and not paused:
 		tick_mission(dt)
+	elif mode == "patrol" and not paused:
+		patrol.tick(dt)
 	elif mode == "hub":
 		rack_tick(dt)
 func _process(dt: float) -> void:

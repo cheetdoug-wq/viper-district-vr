@@ -379,6 +379,8 @@ func try_grab() -> void:
 	if o[1]:
 		take(o[1], o[2], o[3])
 		return
+	if G.game.patrol and G.game.patrol.grab(self, p.origin):
+		return
 	# people
 	for n in G.world.people:
 		if n.global_position.distance_squared_to(p.origin) > 6.0:

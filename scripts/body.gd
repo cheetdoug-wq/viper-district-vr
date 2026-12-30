@@ -131,6 +131,7 @@ func _mesh(k: String, m: ArrayMesh, extra: int) -> MeshInstance3D:
 		var nn := MT.tex(pre + n.replace("GloveL", "Glove") + "_n")
 		sm.set_shader_parameter("tex_n", nn if nn else MT.blank)
 		sm.set_shader_parameter("cut", n in ["Extras", "Wounds"])
+		sm.set_shader_parameter("shut", n.begins_with("Glove"))
 		if n == "Uniform" and k == "criminal":
 			sm.set_shader_parameter("kind", 1)
 			sm.set_shader_parameter("top", look.get("top", Vector3.ONE))

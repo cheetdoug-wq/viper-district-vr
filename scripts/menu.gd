@@ -2,7 +2,8 @@ class_name Menu
 extends Panel3D
 const Gear := preload("res://scripts/gear.gd")
 # The game menu: missions, sandbox, armoury, settings, calibration.
-const TABS := [["missions", "Missions"], ["sandbox", "Sandbox"], ["armoury", "Armoury"], ["settings", "Settings"], ["calibrate", "Calibrate"]]
+const Patrol := preload("res://scripts/patrol.gd")
+const TABS := [["missions", "Missions"], ["patrol", "Patrol"], ["sandbox", "Sandbox"], ["armoury", "Armoury"], ["settings", "Settings"], ["calibrate", "Calibrate"]]
 const TOP := 104.0
 const DEEP := Color(0.016, 0.024, 0.042)
 const EDGE := Color(0.105, 0.150, 0.230)
@@ -109,10 +110,10 @@ func draw() -> void:
 	for i in 2:
 		var l := image(grad(Color(1.0, 0.13, 0.12), Color(1.0, 0.13, 0.12, 0.0)) if i == 0 else grad(Color(0.10, 0.35, 1.0, 0.0), Color(0.10, 0.35, 1.0)), i * W * 0.5, TOP - 8, W * 0.5, 5, root, true)
 		lights.append(l)
-	var x := 408.0
+	var x := 392.0
 	for k in TABS:
-		var w := 146.0 if k[1].length() > 7 else 138.0
-		var b := button(k[1], go.bind(k[0]), 24, int(w), 62)
+		var w := 131.0 if k[1].length() > 7 else 103.0 if k[1].length() < 7 else 124.0
+		var b := button(k[1], go.bind(k[0]), 22, int(w), 62)
 		b.position = Vector2(x, 18)
 		b.size = Vector2(w, 62)
 		var on: bool = page == k[0]
@@ -120,7 +121,7 @@ func draw() -> void:
 		if not on:
 			b.add_theme_color_override("font_color", Color(0.76, 0.83, 0.93))
 		root.add_child(b)
-		x += w + 8
+		x += w + 6
 	var c := text(root, "$%d" % int(G.save.cash), W - 214, 28, 32, GOLD, true, 184, HORIZONTAL_ALIGNMENT_RIGHT)
 	c.clip_text = true
 	main = Control.new()
@@ -213,6 +214,53 @@ func p_missions() -> void:
 		skin(b, Color(0.105, 0.300, 0.680) if on else DEEP, Color(0.100, 0.200, 0.380), 11, BLUE if on else DEEP)
 		put(b, X + 28 + i * 138, 486, 136, 50)
 	cta("Start mission", func(): G.game.start(sel), X + 24, 552, 420)
+
+# ---- on patrol
+func p_patrol() -> void:
+	var S: Dictionary = G.save.patrol
+	var xp := int(S.xp)
+	var R: Array = Patrol.RANKS
+	var i: int = Patrol.rank(xp)
+	flat(main, 0, 0, 800, 638, box(CARD, 18, 2, EDGE))
+	image(pic("m_Downtown"), 8, 8, 784, 262, null, true)
+	image(grad(Color(0.065, 0.090, 0.140, 0.0), Color(0.065, 0.090, 0.140, 1.0), true), 8, 130, 784, 142, null, true)
+	text(main, "Patrol shift", 28, 206, 46, TXT, true)
+	para("Your own cruiser, the whole of downtown and a radio that won't stop. No two shifts are the same.", 28, 268, 740, 23, Color(0.82, 0.87, 0.94))
+	var y := 346.0
+	for q in [["Pull them over", "Get behind a car, siren on (B), then walk to the window."], ["Look closer", "Check the name. Hold a hand on them or the boot to search."], ["Take the calls", "Robberies, fights, hostages, chases. Follow the light."], ["Book them", "Walk them by the arm to your back seat, then to a cell."]]:
+		flat(main, 28, y, 744, 60, box(DEEP, 12, 0))
+		text(main, q[0], 46, y + 14, 23, GOLD, true)
+		para(q[1], 226, y + 17, 540, 18, TXT)
+		y += 68
+	var X := 832.0
+	flat(main, X, 0, 468, 638, box(CARD, 18, 2, EDGE))
+	text(main, "Your rank", X + 26, 18, 22, DIM)
+	text(main, R[i][0], X + 26, 44, 42, TXT, true)
+	var next: int = R[i + 1][1] if i + 1 < R.size() else R[i][1]
+	var lo: int = R[i][1]
+	flat(main, X + 26, 104, 416, 22, box(DEEP, 9, 0))
+	flat(main, X + 26, 104, maxf(18.0, 416.0 * (1.0 if next == lo else clampf(float(xp - lo) / (next - lo), 0.0, 1.0))), 22, box(BLUE, 9, 0))
+	text(main, "%d points" % xp if next == lo else "%d of %d points" % [xp, next], X + 26, 134, 20, DIM)
+	text(main, "Promotions", X + 26, 176, 24, TXT, true)
+	y = 212.0
+	for k in range(1, R.size()):
+		var got: bool = k <= i
+		var c := GREEN if got else TXT if k == i + 1 else DIM
+		text(main, "✓" if got else "", X + 26, y, 20, GREEN, true)
+		text(main, R[k][0], X + 52, y, 20, c, true)
+		text(main, R[k][5], X + 200, y + 2, 16, c if got or k == i + 1 else DIM)
+		y += 32
+	text(main, "%d booked   %d stops   %d calls" % [int(S.booked), int(S.stops), int(S.calls)], X + 26, 452, 21, GOLD)
+	flat(main, X + 24, 488, 420, 54, box(DEEP, 14, 2, EDGE))
+	for k in 3:
+		var b := button(["Rookie", "Officer", "Veteran"][k], func(): G.opts.diff = k; G.write(); draw(), 21, 136, 46)
+		var on := int(G.opts.diff) == k
+		skin(b, Color(0.105, 0.300, 0.680) if on else DEEP, Color(0.100, 0.200, 0.380), 11, BLUE if on else DEEP)
+		put(b, X + 28 + k * 138, 492, 136, 46)
+	if G.game.mode == "patrol":
+		cta("End the shift", func(): G.game.to_hub(), X + 24, 554, 420, 74)
+	else:
+		cta("Start the shift", func(): G.game.start_patrol(), X + 24, 554, 420, 74)
 
 # ---- after the job
 func p_report() -> void:

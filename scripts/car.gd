@@ -512,15 +512,240 @@ func drive_ai(dt: float) -> void:
 	if absf(swipe) > 0.02:
 		wheel_a += swipe * 1.2
 		swipe = move_toward(swipe, 0.0, dt)
-	stuck_t = stuck_t + dt if absf(speed()) < 0.8 and want > 2.0 else 0.0
+	# a runaway shoving somebody along in front of it is stuck as well
+	stuck_t = stuck_t + dt * (1.0 if absf(speed()) < 0.8 else 0.5) if absf(speed()) < (3.0 if band and G.game.patrol else 0.8) and want > 2.0 else 0.0
 	if stuck_t > 1.2:
 		stuck_t = 0.0
 		back_t = 2.0
 		dodge = -dodge
 
+# ---- somebody else's car in the traffic: slides along the lane without any physics until something hits it
+const AVE := [-90.0, 0.0, 90.0]
+const STR := [-70.0, 0.0, 70.0]
+var roam := false
+var from_ := Vector2i.ZERO
+var to_ := Vector2i.ZERO
+var way: Array = []  # behind us, then ahead of us
+var rv := 0.0
+var cruise := 9.0
+var over_ := 0.0  # moved over to the right (or, below zero, round something)
+var over_to := 0.0
+var halt := false  # has been told to pull over
+var parked := false  # and has
+var wait_t := 0.0
+var pass_t := 0.0
+var eye_t := 0.0
+var gap_ := 99.0
+var by_what: Node3D
+var far_t := 0.0
+var road_y := 0.0
+static func corner(q: Vector2i) -> Vector3:
+	return Vector3(AVE[q.x], 0, STR[q.y])
+func start_roam(a: Vector2i, b: Vector2i, k: float) -> void:
+	roam = true
+	from_ = a
+	to_ = b
+	driver = "civ"
+	freeze = true
+	way = []
+	leg()
+	var A: Vector3 = way[0]
+	var B: Vector3 = way[1]
+	var f := (B - A).normalized()
+	var p := A.lerp(B, k)
+	road_y = global_position.y
+	var h: Dictionary = G.world.ray(p + Vector3.UP * 2.0, p + Vector3.DOWN * 3.0)
+	if h:
+		road_y = h.position.y + 0.03
+	global_transform = Transform3D(Basis(Vector3.UP, atan2(-f.z, f.x)), Vector3(p.x, road_y, p.z))
+	home = global_transform
+	rv = cruise
+func leg() -> void:
+	var f := (corner(to_) - corner(from_)).normalized()
+	var r := Vector3(-f.z, 0, f.x) * 1.7
+	way.append(corner(from_) + f * 11.0 + r)
+	way.append(corner(to_) - f * 11.0 + r)
+func next_leg() -> void:
+	var d := to_ - from_
+	var L := []
+	for e in [d, d, Vector2i(-d.y, d.x), Vector2i(d.y, -d.x)]:
+		var q: Vector2i = to_ + e
+		if q.x >= 0 and q.x < 3 and q.y >= 0 and q.y < 3:
+			L.append(q)
+	from_ = to_
+	to_ = L.pick_random()
+	leg()
+# the piece of street it is on right now (the list is planned a few corners ahead)
+func street_now() -> Array:
+	var near := func(p: Vector3) -> Vector2i:
+		var b := Vector2i.ZERO
+		for x in 3:
+			for z in 3:
+				if corner(Vector2i(x, z)).distance_to(p) < corner(b).distance_to(p):
+					b = Vector2i(x, z)
+		return b
+	while way.size() < 4:
+		next_leg()
+	var i := 0 if near.call(way[0]) != near.call(way[1]) else 1
+	return [near.call(way[i]), near.call(way[i + 1])]
+func turn_back() -> void:
+	var q := street_now()
+	from_ = q[1]
+	to_ = q[0]
+	var f := (corner(to_) - corner(from_)).normalized()
+	var r := Vector3(-f.z, 0, f.x) * 1.7
+	way = [global_position * Vector3(1, 0, 1), Geometry3D.get_closest_point_to_segment_uncapped(global_position * Vector3(1, 0, 1), corner(from_) + r, corner(to_) + r) + f * 7.0, corner(to_) - f * 11.0 + r]
+	wait_t = 0.0
+	over_ = 0.0
+	over_to = 0.0
+func look_ahead() -> void:
+	gap_ = 99.0
+	by_what = null
+	var far := 7.0 + rv * 1.3
+	var W = G.world
+	var mid := over_to - over_
+	for c in W.cars:
+		if c == self or c.global_position.distance_squared_to(global_position) > 900.0:
+			continue
+		if c.roam and c.by_what == self and c.get_instance_id() > get_instance_id():  # we are both waiting: I go first
+			continue
+		for x in [c.lo.x + 0.8, 0.0, c.hi.x - 0.8]:
+			var q := to_local(c.to_global(Vector3(x, 0.5, 0)))
+			if q.x > 0.5 and q.x < far + 3.0 and absf(q.z - mid) < 1.95:
+				var g := q.x - hi.x - 1.0
+				if g < gap_:
+					gap_ = g
+					by_what = c
+	var L := []
+	for n in W.people:
+		if n.alive and n.state != "seated":
+			L.append(n)
+	if G.player.car == null:
+		L.append(G.player)
+	for n in L:
+		var q := to_local(n.global_position)
+		if q.x > 0.5 and q.x < far + 2.0 and absf(q.z - mid) < 1.35 and absf(q.y) < 1.5:
+			var g := q.x - hi.x - 1.1
+			if g < gap_:
+				gap_ = g
+				by_what = n
+func roam_tick(dt: float) -> void:
+	var pd := global_position.distance_to(G.player.global_position)
+	if pd > 70.0:
+		far_t += dt
+		if (Engine.get_physics_frames() + get_index()) % 3 != 0:
+			return
+		dt = far_t
+	far_t = 0.0
+	if parked:
+		rv = 0.0
+		if hum:
+			hum.queue_free()
+			hum = null
+		return
+	eye_t -= dt
+	if eye_t <= 0.0:
+		eye_t = 0.13
+		look_ahead()
+	while way.size() < 4:
+		next_leg()
+	var A: Vector3 = way[0]
+	var B: Vector3 = way[1]
+	var here := global_position * Vector3(1, 0, 1)
+	var seg := (B - A)
+	var ln := maxf(seg.length(), 0.01)
+	var f := seg / ln
+	var s := (here - A).dot(f)
+	if s > ln - 0.5:
+		way.pop_front()
+		return
+	over_ = move_toward(over_, over_to, dt * minf(1.6, rv * 0.35))
+	var ahead := 3.5 + rv * 0.45
+	var aim: Vector3
+	if s + ahead < ln:
+		aim = A + f * (s + ahead)
+	else:
+		aim = B + (way[2] - B).normalized() * (s + ahead - ln)
+	aim += Vector3(-f.z, 0, f.x) * over_
+	var d := aim - here
+	var turn := wrapf(atan2(-d.z, d.x) - global_rotation.y, -PI, PI)
+	var want := cruise
+	var bend := f.angle_to((way[2] as Vector3) - B)
+	if bend > 0.4 and ln - s < 16.0 or absf(turn) > 0.35:
+		want = 4.6
+	if gap_ < 90.0:
+		want = minf(want, maxf(0.0, gap_ - 0.7) * 0.9)
+	if not halt:  # sirens, or somebody running from them: over to the side
+		var room := false
+		for c in G.game.patrol.loud:
+			var q := to_local(c.global_position)
+			if q.length() < 48.0 and absf(q.z) < 12.0 and (q.x < 4.0 or c.global_basis.x.dot(global_basis.x) < -0.5):
+				room = c.speed() > 5.0
+		if room:
+			over_to = 1.6
+			pass_t = 1.5
+			want = minf(want, 3.0 if ln - s > 6.0 else want)
+			wait_t = 0.0
+	if halt:
+		over_to = 1.5
+		if ln > 40.0 and s > 5.0 and ln - s > 9.0:
+			want = minf(want, 3.0 if over_ < 1.3 else 0.0)
+		else:
+			want = minf(want, 5.5)
+		if want == 0.0 and rv < 0.05:
+			parked = true
+			G.play("dry", global_position, 0.4, 0.5)
+			return
+	rv = move_toward(rv, want, dt * (2.6 if want > rv else 7.0))
+	# stuck behind something that is not going anywhere
+	wait_t = wait_t + dt if rv < 0.3 and not halt else 0.0
+	pass_t -= dt
+	if pass_t < 0.0 and not halt and over_to != 0.0:
+		over_to = 0.0
+	if wait_t > 3.0 and by_what is Car and (by_what.parked or by_what.freeze and not by_what.roam or by_what.dead) and ln - s > 22.0:
+		over_to = -3.3
+		pass_t = 6.5
+	if wait_t > 9.0:
+		if by_what == G.player and pd < 8.0:
+			G.play("bell", global_position, 0.8, 0.35, 8.0)
+			wait_t = 5.0
+		else:
+			turn_back()
+			return
+	turn = clampf(turn * 3.0, -1.0, 1.0) * maxf(rv, 0.0) / 4.2 if rv > 0.05 else 0.0
+	steer = lerpf(steer, clampf(-turn * 2.6 / maxf(rv, 1.0), -0.6, 0.6), 1.0 - exp(-8.0 * dt))
+	var y := global_rotation.y + turn * dt
+	var b := Basis(Vector3.UP, y)
+	var p := global_position + b.x * rv * dt
+	p.y = road_y
+	global_transform = Transform3D(b, p)
+	if pd < 45.0:
+		for w in wheels:
+			w.spin += rv / w.r * dt
+			w.n.rotation = Vector3(0, -steer if w.front else 0.0, 0)
+			(w.mi as Node3D).rotation = Vector3(0, PI if w.at.z < 0 else 0.0, (w.spin if w.at.z < 0 else -w.spin))
+	if pd < 28.0:
+		rpm = clampf(0.12 + rv / 27.0 * 0.75, 0.0, 1.0)
+		throttle = 0.2
+		sound(dt, 0.0, 0.0)
+	elif hum:
+		hum.queue_free()
+		hum = null
+# out of the traffic and into the real world
+func break_loose() -> void:
+	if not roam:
+		return
+	roam = false
+	halt = false
+	parked = false
+	wake()
+	linear_velocity = global_basis.x * rv
+
 func _physics_process(dt: float) -> void:
 	last_v = linear_velocity
 	if freeze:
+		if roam:
+			roam_tick(dt)
 		return
 	if driver is Player:
 		controls(dt)
@@ -764,6 +989,8 @@ func run_over(v: float) -> void:
 				h.buzz(1.0, 0.15)
 func crash(o: Node) -> void:
 	var dv := (linear_velocity - last_v).length()
+	if o is Car and (o as Car).roam and last_v.length() > 2.0:
+		G.game.patrol.bumped(o, self)
 	if o is Car and (o as Car).freeze and last_v.length() > 2.0:
 		o.wake()
 		o.apply_central_impulse(last_v * mass * 0.35)
@@ -784,6 +1011,8 @@ func crash(o: Node) -> void:
 func damaged(d: float, _at: Vector3) -> void:
 	if dead:
 		return
+	if roam and G.game.patrol:
+		G.game.patrol.bumped(self, null)
 	full = maxf(full, hp)
 	hp = maxf(hp - d, floor_hp)
 	if hp <= 0.0 and stall:

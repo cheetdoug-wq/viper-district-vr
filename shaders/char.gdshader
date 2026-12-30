@@ -14,6 +14,7 @@ uniform vec4 cutp[4];  // limbs taken off part way: keep what lies below the pla
 uniform int cuts[4];
 uniform int cut_n = 0;
 uniform bool cut = false;
+uniform bool shut = false; // a glove: nobody sees the inside until something comes off
 uniform vec4 dye = vec4(0.0);  // new cloth colour, a = the old average brightness
 uniform float burn = 0.0;
 uniform int veil = 0;  // 1 balaclava, 2 bandana over the mouth, 3 beanie, 4 beanie + bandana
@@ -53,8 +54,9 @@ void vertex() {
 	else { POSITION = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)); }
 }
 void fragment() {
+	bool out_ = FRONT_FACING != shut;  // the gloves are wound the other way round
 	// a triangle that joins a missing part to a present one must not stretch
-	if (hid > 0.0002) { discard; }
+	if (hid > 0.0002 || (shut && cut_n == 0 && !out_)) { discard; }
 	vec4 c = texture(tex_c, UV), m = texture(tex_n, UV);
 	if (cut && c.a < 0.45) { discard; }
 	float torn = 0.0;
@@ -64,9 +66,9 @@ void fragment() {
 		float rag = 0.008 * sin(rest.x * 310.0 + rest.z * 130.0) + 0.007 * sin(rest.z * 270.0 - rest.y * 190.0) + 0.004 * sin((rest.x - rest.z) * 730.0);
 		float q = cutp[i].w - dot(rest, cutp[i].xyz) + rag;
 		if (q < 0.0) { discard; }
-		torn = max(torn, FRONT_FACING ? 1.0 - smoothstep(0.004, 0.075 + rag * 2.0, q) : 1.0);
+		torn = max(torn, out_ ? 1.0 - smoothstep(0.004, 0.075 + rag * 2.0, q) : 1.0);
 	}
-	vec3 gn = normalize(FRONT_FACING ? wn : -wn), n = bump(gn, wp, UV, m.xy, 1.0), v = normalize(cam - wp), al = c.rgb;
+	vec3 gn = normalize(out_ ? wn : -wn), n = bump(gn, wp, UV, m.xy, 1.0), v = normalize(cam - wp), al = c.rgb;
 	float ro = m.z, me = m.w;
 	if (dye.a > 0.0) {
 		float lu = dot(al, vec3(0.3, 0.6, 0.1)), keep = smoothstep(1.7, 2.4, al.r / (al.b + 0.004)) * smoothstep(0.05, 0.12, al.r);  // the badge stays gold
@@ -139,7 +141,7 @@ void fragment() {
 		}
 	}
 	if (torn > 0.0) {
-		al = mix(al, FRONT_FACING ? vec3(0.11, 0.003, 0.004) : vec3(0.20, 0.018, 0.016), min(1.0, torn * 1.25));
+		al = mix(al, out_ ? vec3(0.11, 0.003, 0.004) : vec3(0.20, 0.018, 0.016), min(1.0, torn * 1.25));
 		ro = mix(ro, 0.22, torn);
 		me *= 1.0 - torn;
 	}
