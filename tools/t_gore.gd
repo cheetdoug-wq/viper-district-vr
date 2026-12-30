@@ -45,6 +45,10 @@ func _ready() -> void:
 	if OS.get_environment("M") == "1":
 		shots = shots.slice(2)
 		i = 2
+	if OS.get_environment("PART") == "close":
+		await close(c)
+		done()
+		return
 	if OS.get_environment("M") == "2":  # against a wall
 		await wall()
 		done()
@@ -79,3 +83,42 @@ func _ready() -> void:
 		await wait(3)
 		i += 1
 	done()
+
+# one body per way of dying, looked at from close by. K = which ones
+func close(c: Vector3) -> void:
+	var L := [["Handgun", "Spine2", 3], ["Shotgun", "Spine", 1], ["Shotgun", "LeftArm", 3], ["Spas", "Head", 1], ["M82", "RightUpLeg", 2], ["Katana", "LeftForeArm", 1], ["Katana", "Neck", 1], ["Handgun", "Head", 2]]
+	for k in OS.get_environment("K").split(","):
+		var q: Array = L[int(k)]
+		seed(int(k) + 3)
+		var n: NPC = G.world.spawn_npc(["thug", "gunman", "runner", "sprayer"][int(k) % 4], c, 0.0)
+		n.dummy = true
+		await wait(12)
+		if int(k) != 0:
+			n.hp = 1.0
+		for i in q[2]:
+			var at: Vector3 = n.body.at(q[1]) + (Vector3(0, 0.06, 0) if q[1] == "Head" else Vector3(0.03 * i, -0.05 * i, 0))
+			if Body.ENDS.values().has(q[1]) or q[1] in ["LeftArm", "RightUpLeg"]:
+				at = at.lerp(n.body.at({"LeftArm": "LeftForeArm", "RightUpLeg": "RightLeg", "LeftForeArm": "LeftHand"}.get(q[1], q[1])), 0.5)
+			var o := c + Vector3(0.1, 1.35, 2.2)
+			if q[0] == "Katana":
+				var h: Dictionary = n.body.ray(o, at + (at - o))
+				if h:
+					n.hit({"p": h.p, "seg": h.seg if q[1] != "Neck" else 1, "bone": h.bone, "d": Vector3(1, 0, -0.3).normalized(), "dmg": 95.0, "melee": true, "blade": true, "mine": true})
+					n.cut(4 if q[1] != "Neck" else 1, Vector3(1, 0.1, -0.3).normalized(), at)
+			else:
+				G.world.fire(o, (at - o).normalized(), q[0], null)
+			await wait(6)
+		await wait(10)
+		cam_at(c + Vector3(0.5, 1.55, 1.7), n.body.at("Spine2"), 50)
+		await shot("gc%s_a" % k)
+		await secs(5.0)
+		var p: Vector3 = n.body.at("Spine") if int(k) in [0, 1] else n.body.at({2: "LeftArm", 3: "Head", 4: "RightUpLeg", 5: "LeftForeArm", 6: "Neck", 7: "Head"}[int(k)])
+		cam_at(p + Vector3(0.35, 0.85, 0.75), p, 46)
+		await shot("gc%s_b" % k)
+		cam_at(p + Vector3(-0.8, 1.5, 1.3), p, 62)
+		await shot("gc%s_c" % k)
+		if n.body.spilled:
+			print("== guts %d us in all" % load("res://scripts/guts.gd").usec)
+		G.world.remove_npc(n)
+		G.fx.clear()
+		await wait(4)

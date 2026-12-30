@@ -285,7 +285,8 @@ func bleed(p: Vector3, bn: String, r: float) -> void:
 	var l: Vector3 = rest[bn] * (bone(bn).affine_inverse() * p)
 	if hits.size() >= 8:
 		hits.pop_front()
-	hits.append(Vector4(l.x, l.y, l.z, r))
+	hits.append(Vector4(l.x, l.y, l.z, r * 0.45))
+	soak.append([hits.back(), r * randf_range(0.95, 1.35)])
 	if G.opts.gore == 2:  # open the closest modelled wound
 		var bw := -1
 		var bd := 0.13
@@ -299,6 +300,23 @@ func bleed(p: Vector3, bn: String, r: float) -> void:
 			wounds |= 1 << bw
 	push()
 
+var soak: Array = []  # stains that are still spreading: [the hit, how big it gets]
+var soak_t := 0.0
+func tick_soak(dt: float) -> void:
+	if soak.is_empty():
+		return
+	soak_t -= dt
+	if soak_t > 0.0:
+		return
+	soak_t = 0.16
+	for q in soak.duplicate():
+		var i := hits.find(q[0])
+		if i < 0 or q[0].w >= q[1]:
+			soak.erase(q)
+			continue
+		hits[i].w = minf(q[1], hits[i].w + 0.004 + (q[1] - hits[i].w) * 0.045)
+		q[0] = hits[i]
+	push()
 # ---- losing parts. returns the loose piece's body (or null)
 func has(seg: int) -> bool:
 	return (mask.x & (1 << seg)) != 0
@@ -317,76 +335,74 @@ func beyond(seg: int, p: Vector3) -> bool:
 		if c.seg == seg and along(seg, p) * c.k > c.t * c.k + 0.08:
 			return true
 	return false
-static var cap_mesh: ArrayMesh
-# torn meat with the bone showing: a lumpy dome, one unit across the limb
-static func make_cap() -> ArrayMesh:
-	var V := PackedVector3Array()
-	var C := PackedColorArray()
-	var U := PackedVector2Array()
-	var I := PackedInt32Array()
-	var n := 16
-	var prof := [[1.12, -0.55], [1.0, -0.12], [0.86, 0.10], [0.62, 0.16], [0.42, 0.08], [0.27, -0.06]]
-	for r in prof.size():
-		for i in n:
-			var a := TAU * i / n
-			var w: float = prof[r][0] * (1.0 + 0.10 * sin(a * 3.0 + r) + 0.06 * sin(a * 7.0 + r * 2.0))
-			var h: float = prof[r][1] + (0.13 * sin(a * 5.0 + r * 1.7) + 0.08 * sin(a * 9.0 - r)) * (1.0 if r in [2, 3, 4] else 0.3)
-			V.append(Vector3(cos(a) * w, h, sin(a) * w))
-			var fat: float = 1.0 if r == 1 else 0.0
-			var k := 0.75 + 0.45 * sin(a * 6.0 + r * 2.3)
-			C.append(Color(0.17, 0.075, 0.035) if fat > 0 else Color(0.095, 0.005, 0.006) * k)
-			U.append(Vector2(0.20, 0.0))
-	for r in prof.size() - 1:
-		for i in n:
-			var j := (i + 1) % n
-			I.append_array([r * n + i, (r + 1) * n + i, r * n + j, r * n + j, (r + 1) * n + i, (r + 1) * n + j])
-	# the bone: a broken tube with dark marrow
-	var b0 := V.size()
-	for r in 4:
-		for i in 10:
-			var a := TAU * i / 10
-			var w: float = [0.25, 0.23, 0.15, 0.13][r]
-			var h: float = [-0.3, 0.55, 0.55, 0.30][r] + (0.16 * sin(a * 2.0 + 0.6) + 0.07 * sin(a * 5.0) if r in [1, 2] else 0.0)
-			V.append(Vector3(cos(a) * w, h, sin(a) * w))
-			C.append(Color(0.34, 0.26, 0.18) if r < 3 else Color(0.05, 0.004, 0.004))
-			U.append(Vector2(0.35, 0.0))
-	for r in 3:
-		for i in 10:
-			var j := (i + 1) % 10
-			I.append_array([b0 + r * 10 + i, b0 + (r + 1) * 10 + i, b0 + r * 10 + j, b0 + r * 10 + j, b0 + (r + 1) * 10 + i, b0 + (r + 1) * 10 + j])
-	var c0 := V.size()
-	V.append(Vector3(0, 0.26, 0))
-	C.append(Color(0.04, 0.003, 0.003))
-	U.append(Vector2(0.25, 0.0))
-	for i in 10:
-		I.append_array([b0 + 30 + i, c0, b0 + 30 + (i + 1) % 10])
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in V.size():
-		st.set_color(C[i])
-		st.set_uv(U[i])
-		st.add_vertex(V[i])
-	for i in I:
-		st.add_index(i)
-	st.generate_normals()
-	return st.commit()
-func add_cut(seg: int, t: float, k: float) -> void:
-	if cap_mesh == null:
-		cap_mesh = make_cap()
-	var L := limb_line(seg)
+# torn meat with the bone showing; one unit across the limb, y points out of the wound
+func stump(bn: String, xf: Transform3D, i := -1) -> BoneAttachment3D:
 	var ba := BoneAttachment3D.new()
-	ba.bone_name = PIVOT[seg]
+	ba.bone_name = bn
 	skel.add_child(ba)
-	var mi := MeshInstance3D.new()
-	mi.mesh = cap_mesh
-	mi.material_override = MT.get_mat("VC", true)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mi := MT.inst(G.mesh("Gore:Cap%d" % (randi() % 3 if i < 0 else i)))
+	mi.visibility_range_end = 30.0
 	ba.add_child(mi)
+	mi.transform = rest[bn].affine_inverse() * xf
+	return ba
+# where a whole part came off at the joint
+const JOINT := {1: ["Neck", 0.056, 0.055], 3: ["LeftArm", 0.056, 0.010], 4: ["LeftArm", 0.042, 0.0], 5: ["LeftForeArm", 0.029, 0.0], 6: ["RightArm", 0.056, 0.010], 7: ["RightArm", 0.042, 0.0], 8: ["RightForeArm", 0.029, 0.0], 9: ["Hips", 0.084, 0.02], 10: ["LeftUpLeg", 0.056, 0.0], 11: ["Hips", 0.084, 0.02], 12: ["RightUpLeg", 0.056, 0.0]}
+var caps: Array = []  # [part, node]
+func joint_cap(seg: int, k: float) -> void:
+	if not JOINT.has(seg):
+		return
+	var J: Array = JOINT[seg]
+	var o: Vector3 = rest[PIVOT[seg]].origin
+	var y := Vector3.UP
+	if seg > 1:
+		y = limb_line(seg)[1] if ENDS.has(seg) else limb_line(seg - 1)[1]
+	else:
+		o = rest.Head.origin + Vector3(0, -0.012, -0.004)
+	y *= k
+	var x := y.cross(Vector3.FORWARD).normalized()
+	var ba := stump(J[0] if k > 0.0 else PIVOT[seg], Transform3D(Basis(x, y, x.cross(y)).scaled(Vector3.ONE * J[1]), o + y * J[2]))
+	caps.append([seg, ba])
+func drop_caps(seg: int) -> void:
+	for c in caps.duplicate():
+		if c[0] in TREE[seg]:
+			c[1].queue_free()
+			caps.erase(c)
+# a belly torn open: a tangle bulging out and a length of it hanging down
+var spilled := false
+func spill(at: Vector3) -> bool:
+	if spilled or G.opts.gore < 2:
+		return false
+	spilled = true
+	var l: Vector3 = rest.Spine * (bone("Spine").affine_inverse() * at)
+	var o := Vector3(clampf(l.x, -0.07, 0.07), clampf(l.y, 1.00, 1.14), 0.118)
+	var ba := BoneAttachment3D.new()
+	ba.bone_name = "Spine"
+	skel.add_child(ba)
+	for q in [["Gore:Guts1", Transform3D(Basis(Vector3.RIGHT, PI / 2) * Basis(Vector3.UP, randf() * TAU), o + Vector3(0, 0, -0.012))], ["Gore:Skin0", Transform3D(Basis(Vector3.RIGHT, 0.5).scaled(Vector3.ONE * 1.5), o + Vector3(0, 0.055, 0.004))], ["Gore:Skin1", Transform3D(Basis(Vector3.RIGHT, 2.4).scaled(Vector3.ONE * 1.5), o + Vector3(0.01, -0.055, 0.0))], ["Gore:Skin1", Transform3D(Basis(Vector3.FORWARD, 1.4) * Basis(Vector3.RIGHT, 0.8), o + Vector3(0.055, 0, -0.004))]]:
+		var mi := MT.inst(G.mesh(q[0]))
+		mi.visibility_range_end = 26.0
+		ba.add_child(mi)
+		mi.transform = rest.Spine.affine_inverse() * q[1]
+	var f: Vector3 = (bone("Spine").basis.orthonormalized() * (rest.Spine.basis.inverse() * Vector3(0, 0, 1))).normalized()
+	for i in 2:
+		var g = load("res://scripts/guts.gd").new()
+		g.start(self, "Spine", rest.Spine.affine_inverse() * (o + Vector3([-0.03, 0.035][i], [-0.02, 0.01][i], 0.012)), f, [1.05, 0.62][i])
+	var p: Vector3 = bone("Spine") * (rest.Spine.affine_inverse() * o)
+	hits.append(Vector4(o.x, o.y, o.z, 0.17))
+	if hits.size() > 8:
+		hits.pop_front()
+	push()
+	spurts.append(["Spine", 6.0, 0.99, rest.Spine.affine_inverse() * o, rest.Spine.basis.inverse() * Vector3(0, -0.3, 1)])
+	G.play("guts", p, 1.1, 1.0, 3.0, 0.1)
+	G.fx.emit("chunks", p, f, 1.1)
+	G.fx.gobs(p, f, 5)
+	return true
+func add_cut(seg: int, t: float, k: float) -> void:
+	var L := limb_line(seg)
 	var y: Vector3 = L[1] * k
 	var x := y.cross(Vector3.FORWARD).normalized()
 	var r: float = {3: 0.047, 4: 0.036, 6: 0.047, 7: 0.036, 9: 0.078, 10: 0.050, 11: 0.078, 12: 0.050}[seg] * (1.0 - 0.18 * t)
-	var o: Vector3 = L[0] + L[1] * (L[2] * t - 0.012 * k)
-	mi.transform = rest[PIVOT[seg]].affine_inverse() * Transform3D(Basis(x, y, x.cross(y)).scaled(Vector3.ONE * r), o)
+	var ba := stump(PIVOT[seg], Transform3D(Basis(x, y, x.cross(y)).scaled(Vector3.ONE * r), L[0] + L[1] * (L[2] * t - 0.006 * k)))
 	cuts.append({"seg": seg, "t": t, "k": k, "cap": ba})
 # take a limb off part way along
 func sever_at(seg: int, t: float) -> Body:
@@ -413,6 +429,9 @@ func sever_at(seg: int, t: float) -> Body:
 		if c.seg in TREE[seg]:
 			c.cap.queue_free()
 			cuts.erase(c)
+	for q in TREE[seg]:
+		if q != seg:
+			drop_caps(q)
 	mask.x &= ~kids
 	for s in TREE[seg]:
 		mask.y &= ~(1 << s)
@@ -444,7 +463,20 @@ func sever(seg: int, make := true) -> Body:
 		for c in cuts:
 			if c.seg in TREE[seg]:
 				g.add_cut(c.seg, c.t, c.k)
+		if seg != 2:
+			g.joint_cap(seg, -1.0)
 		g.push()
+	drop_caps(seg)
+	if seg == 2:  # what was inside
+		var ba := BoneAttachment3D.new()
+		ba.bone_name = "Head"
+		skel.add_child(ba)
+		var mi := MT.inst(G.mesh("Gore:Brain"))
+		ba.add_child(mi)
+		mi.transform = rest.Head.affine_inverse() * Transform3D(Basis(Vector3.RIGHT, 0.12).scaled(Vector3.ONE * 0.92), Vector3(0.004, 1.664, -0.004))
+		caps.append([2, ba])
+	else:
+		joint_cap(seg, 1.0)
 	for c in cuts.duplicate():
 		if c.seg in TREE[seg]:
 			c.cap.queue_free()
@@ -476,6 +508,7 @@ func spurt_at(p: Vector3, bn: String, out: Vector3) -> void:
 	var t := bone(bn)
 	spurts.append([bn, randf_range(2.5, 5.0), 0.8, t.affine_inverse() * p, t.basis.orthonormalized().inverse() * out.normalized()])
 func tick_spurts(dt: float) -> void:
+	tick_soak(dt)
 	for s in spurts.duplicate():
 		s[1] -= dt
 		if s[1] <= 0:
@@ -496,6 +529,8 @@ func tick_spurts(dt: float) -> void:
 		G.fx.emit("jet", t.origin, d, 0.75 + k * 0.5)
 		if k > 0.6:
 			G.fx.emit("mist", t.origin, d, 0.8)
+		elif randf() < 0.6:
+			G.play("drip", t.origin, 0.5, 1.0, 1.5, 0.1)
 		G.play("spurt", t.origin, 0.7 * k, 1.0, 2.5, 0.12)
 		G.fx.fling(t.origin, (d + Vector3(0, -0.75, 0)).normalized(), 0.25 + 0.3 * k, 3.0)
 # which way each stump points in the rest pose

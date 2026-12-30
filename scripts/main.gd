@@ -52,7 +52,7 @@ var intro := false
 var again: Array = []
 
 # g.gd cannot change through an update, so settings and save rules newer than 3.0 are handled here
-const NEW_OPTS := {"sharp": 1.0, "edge": 2, "pouch": 0}
+const NEW_OPTS := {"sharp": 1.0, "edge": 2, "pouch": 0, "kick": 1.0}
 func settle() -> void:
 	var j = JSON.parse_string(FileAccess.get_file_as_string(G.path)) if FileAccess.file_exists(G.path) else null
 	var was: Dictionary = j if j is Dictionary else {}
@@ -233,9 +233,9 @@ func arm_up() -> void:
 func fits(it: Item, s: Dictionary) -> bool:
 	match s.t:
 		"hip":
-			return (it is Gun and it.D.holster == "hip") or it.id in ["Baton", "Knife"]
+			return (it is Gun and it.D.holster == "hip") or it.id in ["Baton", "Knife", "Kukri"]
 		"back":
-			return (it is Gun and it.D.mass > 2.0) or (it.kind == "melee" and it.id != "Knife")
+			return (it is Gun and it.D.mass > 2.0) or (it.kind == "melee" and not it.id in ["Knife", "Kukri"])
 		_:
 			return it.id == "Knife"
 func dress_player() -> void:
@@ -301,6 +301,7 @@ func load_place(n: String, m: String) -> void:
 	queue.clear()
 	shelf.clear()
 	NPC.deck = {}
+	NPC.arms = {}
 	strain = 0
 	behind = -3
 	evac_at = Vector3.INF
@@ -424,11 +425,20 @@ func stock() -> void:
 		for who in NPC.deck[k]:
 			for s in ["_c", "_n", "_h"]:
 				shelf.append(MT.tex("P_" + who + s))
-		var g: String = Data.KINDS[k].gun
-		for p in Gun.PARTS:
-			if g != "" and G.models.guns.has(g + ":" + p):
-				MT.inst(G.mesh(g + ":" + p)).free()
-		await get_tree().process_frame
+		var a: Array = Data.ARMS.get(k, [Data.KINDS[k].gun]).duplicate()
+		a.shuffle()
+		NPC.arms[k] = a.slice(0, clampi(int(ks[k]), 1, 2))
+		for g in NPC.arms[k]:
+			for p in Gun.PARTS:
+				if g != "" and G.models.guns.has(g + ":" + p):
+					MT.inst(G.mesh(g + ":" + p)).free()
+			if Data.GUNS.has(g):
+				G.stream(Data.GUNS[g].snd)
+			await get_tree().process_frame
+	shelf.append(load("res://scripts/guts.gd"))
+	shelf.append(MT.get_mat("V_Guts", true))
+	for s in ["guts", "tear", "drip"]:
+		G.stream(s)
 	for n in ["MoneyBag", "EvidenceBag"]:
 		MT.inst(G.models.pickups[n].mesh).free()
 	if fly:
@@ -1456,6 +1466,10 @@ func wear_it(k: String, v, price: int, l: String) -> void:
 		hint("nvg", "Night vision: put your hand on your forehead and squeeze grip.")
 	if k == "ride" and mode == "hub":
 		toast("Your %s is waiting on the next job" % ("cruiser" if v == "" else l.to_lower()))
+	if k == "ridec":
+		for c in G.world.cars:
+			if c.badge:
+				c.respray(int(v))
 	rewear()
 	redraw()
 # what you are working on turns next to the screen
@@ -1510,16 +1524,17 @@ func fill_racks() -> void:
 		if owns(g):
 			rack("gun", g, Transform3D(flat, Vector3(9.35 + (i % 4) * 1.32, 2.28 - (i / 4) * 0.42, -21.24)))
 			i += 1
+	east_wall()
 	i = 0
 	for g in ["Handgun", "Colt", "Revolver", "Eagle", "Tec9", "Taser"]:
 		if owns(g):
 			rack("gun", g, Transform3D(flat, Vector3(14.35 + (i % 2) * 0.62, 2.10 - (i / 2) * 0.42, -21.24)))
 			i += 1
 	x = 15.9
-	for g in ["Baton", "Bat", "Crowbar", "Knife"]:
+	for g in ["Baton", "Bat", "Crowbar", "Katana", "Kukri", "Knife"]:
 		if owns(g):
-			rack("melee", g, Transform3D(Basis() if g != "Baton" else Basis(Vector3(0, 0, 1), PI / 2), Vector3(x, 1.45 if g != "Knife" else 1.7, -21.22)))
-		x += 0.75
+			rack("melee", g, Transform3D(Basis() if g != "Baton" else Basis(Vector3(0, 0, 1), PI / 2), Vector3(x, 1.45 if not g in ["Knife", "Kukri"] else 1.7, -21.22)))
+		x += 0.55
 	x = 8.7
 	for g in ["FragGrenade", "FragGrenade", "Flashbang", "Flashbang", "SmokeGrenade", "Molotov"]:
 		rack("nade", g, Transform3D(Basis(), Vector3(x, 0.92, -18.05)))
@@ -1535,7 +1550,36 @@ func fill_racks() -> void:
 	for j in 4:
 		if owns(["Handgun", "Smg", "Rifle", "Revolver"][j]):
 			rack("gun", ["Handgun", "Smg", "Rifle", "Revolver"][j], Transform3D(Basis(Vector3.RIGHT, PI / 2) * Basis(Vector3(0, 1, 0), PI), Vector3(-9.05, 1.03, -9.6 - j * 3.0)))
+# the long board on the side wall: everything that does not fit behind the counter
+func east_wall() -> void:
+	if G.world.get_node_or_null("EastWall") == null:
+		var n := Node3D.new()
+		n.name = "EastWall"
+		G.world.add_child(n)
+		for q in [["WoodPanel", Vector3(19.66, 1.98, -16.95), Vector3(0.08, 1.86, 8.9)], ["MetalDark", Vector3(19.55, 1.11, -16.95), Vector3(0.16, 0.04, 8.9)], ["MetalDark", Vector3(19.55, 1.56, -16.95), Vector3(0.16, 0.04, 8.9)], ["MetalDark", Vector3(19.55, 2.01, -16.95), Vector3(0.16, 0.04, 8.9)], ["MetalDark", Vector3(19.55, 2.46, -16.95), Vector3(0.16, 0.04, 8.9)]]:
+			var m := MeshInstance3D.new()
+			var b := BoxMesh.new()
+			b.size = q[2]
+			m.mesh = b
+			m.material_override = MT.get_mat(q[0])
+			m.position = q[1]
+			n.add_child(m)
+	var z := -21.2
+	var row := 0
+	for g in ["Hk416", "Ak47", "G36", "Aug", "Lr300", "Uzi", "Ump", "Svd", "Awp", "M82", "Kar98", "Winchester", "Mac10", "Spas", "Aa12", "Coach", "Pkm", "Gl06", "Rpg", "Minigun", "P90", "Mp7", "Aks74u", "GoldAk", "Usp", "Beretta", "Makarov", "Luger", "Python"]:
+		if not owns(g):
+			continue
+		var a: AABB = G.mesh(g + ":body").get_aabb()
+		var fr: float = maxf(a.end.x, Data.GUNS[g].muzzle.x + (0.45 if g == "Rpg" else 0.0))
+		var l := fr - a.position.x + 0.09
+		if z + l > -12.55:
+			z = -21.2
+			row += 1
+		rack("gun", g, Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(19.50, [2.24, 1.79, 1.34, 2.66][row % 4] - (0.02 if row < 3 else 0.0), z - a.position.x + 0.03)))
+		racks[-1].far = true
+		z += l
 func rack_tick(dt: float) -> void:
+	var near: bool = G.player.global_position.distance_squared_to(Vector3(17.5, 0, -17)) < 90.0
 	for a in again.duplicate():  # knocked-out dummies come back
 		a[2] -= dt
 		if a[2] <= 0.0:
@@ -1544,6 +1588,11 @@ func rack_tick(dt: float) -> void:
 				G.world.remove_npc(a[0])
 			dummy(a[1])
 	for r in racks:
+		if r.has("far"):
+			if r.it and is_instance_valid(r.it) and not r.it.used:
+				r.it.visible = near
+			elif not near:
+				continue
 		if r.it == null or not is_instance_valid(r.it) or r.it.used:
 			r.w -= dt
 			if r.w <= 0.0:
@@ -1605,6 +1654,9 @@ func build_hub() -> void:
 	W.spawn_car("Coupe", Vector3(2, 0.02, 24.0), PI)
 	W.spawn_car("GWagon", Vector3(9, 0.02, 24.0), PI)
 	W.spawn_car("Ambulance", Vector3(16.5, 0.02, 11.0), -PI / 2)
+	W.spawn_car("Turbo", Vector3(-5, 0.02, 24.0), PI).respray(8)
+	W.spawn_car("Skyline", Vector3(-12, 0.02, 24.0), PI)
+	W.spawn_car("Lowrider", Vector3(-19, 0.02, 24.0), PI)
 	W.star.set_point_disabled(0, false)
 	# the rest of the shift
 	for q in [["patrol", Vector3(-6.5, 0, -11.5), 0.6], ["detective", Vector3(6.2, 0, -12.4), -0.5], ["marksman", Vector3(-14.5, 0, -5.2), -1.9], ["breacher", Vector3(12.6, 0, -17.6), -2.2], ["patrol", Vector3(-8.0, 0, 7.8), 0.2]]:
@@ -1977,7 +2029,7 @@ func tick_wrist(dt: float) -> void:
 	wl.ar.size.x = 300.0 * P.armor / P.max_armor()
 	wl.art.text = "Vest %d" % v[1]
 	wl.mag.text = v[2]
-	wl.magt.text = "shells" if Data.shells(g) else "loaders" if g == "Revolver" else "spare mags"
+	wl.magt.text = {"shell": "shells", "clip": "clips", "round": "rounds", "g40": "grenades", "belt": "boxes"}[Data.GUNS[g].get("feed", "shell")] if Data.loose(g) else "loaders" if Data.wheel(g) else "rockets" if g == "Rpg" else "spare mags"
 	wl.o.text = o
 	wrist.vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 func _physics_process(dt: float) -> void:

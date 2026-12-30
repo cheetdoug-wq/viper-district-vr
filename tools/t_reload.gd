@@ -31,7 +31,7 @@ func _ready() -> void:
 			await tap(R, "b")
 			await wait(25)
 			ok(it.is_open, "opens")
-			for i in (2 if g == "Shotgun" else 1):
+			for i in (it.ch.size() if it.brk else 1):
 				P.last_gun = g
 				var b = P.slots[6]
 				await move(L, P.slot_pos(b), fwd())
@@ -40,7 +40,7 @@ func _ready() -> void:
 				if L.item == null:
 					continue
 				for k in 40:
-					var c: Vector3 = it.to_global(it.parts.barrel.transform * (Gun.vv(it.meta.chambers[k % 2]) - Gun.vv(it.meta.hinge))) if g == "Shotgun" else it.to_global(it.parts.cyl.transform * Vector3(-0.03, 0.02, 0))
+					var c: Vector3 = it.to_global(it.parts.barrel.transform * (Gun.vv(it.meta.chambers[k % it.ch.size()]) - Gun.vv(it.meta.hinge))) if it.brk else it.to_global(it.parts.cyl.transform * Vector3(-0.03, 0.02, 0))
 					if L.item == null:
 						break
 					var off: Vector3 = L.grip_node.global_position - L.item.global_position

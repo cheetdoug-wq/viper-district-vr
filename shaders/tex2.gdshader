@@ -54,9 +54,39 @@ void fragment() {
 		vec3 pc = paint.rgb;
 		if (paint2.a > 0.0) {
 			vec3 q = op * 34.0;
-			float s = sin(q.x + sin(q.y * 1.9) * 1.5) * sin(q.y * 1.4 + sin(q.x * 1.3 + q.z) * 1.4) + 0.5 * sin(q.x * 2.7 + q.z * 1.9) * sin(q.y * 3.1 - q.x * 1.2);
-			pc = mix(pc, paint2.rgb, smoothstep(0.02, 0.06, s));
-			pc = mix(pc, (paint.rgb + paint2.rgb) * 0.42, smoothstep(0.02, 0.06, sin(q.x * 0.7 + 2.0) * sin(q.y * 1.1 + q.x * 0.5) - 0.32));
+			float s = 0.0;
+			if (paint2.a < 1.5) {  // camouflage
+				s = sin(q.x + sin(q.y * 1.9) * 1.5) * sin(q.y * 1.4 + sin(q.x * 1.3 + q.z) * 1.4) + 0.5 * sin(q.x * 2.7 + q.z * 1.9) * sin(q.y * 3.1 - q.x * 1.2);
+				pc = mix(pc, paint2.rgb, smoothstep(0.02, 0.06, s));
+				pc = mix(pc, (paint.rgb + paint2.rgb) * 0.42, smoothstep(0.02, 0.06, sin(q.x * 0.7 + 2.0) * sin(q.y * 1.1 + q.x * 0.5) - 0.32));
+			} else if (paint2.a < 2.5) {  // stripes that taper to a point
+				s = sin(q.x * 2.6 + sin(q.y * 2.1 + q.x * 0.4) * 1.1 + sin(q.y * 0.9 + 1.0) * 1.6) + 0.55 * sin(q.y * 1.7 + q.x * 0.6 + sign(op.z) * 0.6) - 0.25;
+				pc = mix(pc, paint2.rgb, smoothstep(0.0, 0.10, s));
+			} else if (paint2.a < 3.5) {  // square blocks
+				vec3 b = floor(op * 260.0) / 260.0 * 34.0;
+				s = sin(b.x + sin(b.y * 1.9) * 1.5) * sin(b.y * 1.4 + sin(b.x * 1.3 + b.z) * 1.4) + 0.5 * sin(b.x * 2.7 + b.z * 1.9) * sin(b.y * 3.1 - b.x * 1.2);
+				pc = mix(pc, paint2.rgb, step(0.10, s));
+				pc = mix(pc, (paint.rgb + paint2.rgb) * 0.5, step(0.38, sin(b.x * 0.7 + 2.0) * sin(b.y * 1.3 + b.x * 0.5)));
+			} else if (paint2.a < 4.5) {  // woven carbon
+				vec2 w = (abs(gn.y) > 0.75 ? op.xz : op.xy) * 420.0;
+				float k = mod(floor(w.x) + floor(w.y) * 2.0, 4.0);
+				pc = mix(paint2.rgb, pc, k < 2.0 ? 0.35 + 0.65 * abs(fract(w.x) - 0.5) * 2.0 : 0.25 * abs(fract(w.y) - 0.5) * 2.0);
+				ro *= 0.55;
+			} else if (paint2.a < 5.5) {  // honeycomb
+				vec2 w = (abs(gn.y) > 0.75 ? op.xz : op.xy) * 120.0;
+				vec2 h = vec2(1.0, 1.7320508), a = mod(w, h) - h * 0.5, b = mod(w - h * 0.5, h) - h * 0.5, g = dot(a, a) < dot(b, b) ? a : b;
+				g = abs(g);
+				pc = mix(pc, paint2.rgb, smoothstep(0.40, 0.45, max(dot(g, vec2(0.5, 0.8660254)), g.x)));
+			} else if (paint2.a < 6.5) {  // splashes
+				s = sin(q.x * 1.7 + sin(q.y * 2.9) * 1.8) * sin(q.y * 2.3 + sin(q.x * 2.1 + q.z) * 1.7) + 0.6 * sin(q.x * 5.1 + q.y * 3.3) * sin(q.y * 6.7 - q.x * 2.2) + 0.35 * sin(q.x * 15.0 + q.z * 9.0) * sin(q.y * 14.0 - q.x * 6.0);
+				pc = mix(pc, paint2.rgb, smoothstep(0.62, 0.68, s));
+			} else {  // clouds and stars
+				s = 0.5 + 0.5 * sin(q.x * 0.8 + sin(q.y * 1.3) * 1.6 + sin(q.z * 2.0));
+				pc = mix(pc, paint2.rgb, s * s) * (0.35 + 0.9 * (0.5 + 0.5 * sin(q.y * 1.9 + sin(q.x * 1.1) * 2.0)));
+				vec2 w = op.xy * 480.0;
+				float h = fract(sin(dot(floor(w), vec2(12.9898, 78.233))) * 43758.5453);
+				pc += vec3(0.9) * step(0.975, h) * smoothstep(0.5, 0.1, length(fract(w) - 0.5));
+			}
 		}
 		al = mix(al, pc * (0.72 + min(lu * 5.0, 0.75)), 0.94);
 		m.w = mix(m.w, paint.r > 0.55 && paint.b < 0.1 ? 0.9 : 0.12, 0.85);

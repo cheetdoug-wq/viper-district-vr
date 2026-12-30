@@ -24,7 +24,7 @@ func _ready() -> void:
 	cam.fov = 30
 	vp.size = Vector2i(640, 360)
 	var part := OS.get_environment("PART")
-	for g in (["Police", "PoliceSUV", "Muscle", "Coupe", "GWagon"] if part == "cars" else []):
+	for g in (["Police", "PoliceSUV", "Muscle", "Coupe", "GWagon", "Classic", "Taxi", "Import", "Luxury", "Lowrider", "Saloon", "Skyline", "Turbo"].filter(func(q): return hash(q) % 2 == int(OS.get_environment("H"))) if part == "cars" else []):
 		var m := MT.inst(G.models.cars["Car_" + g].mesh, false)
 		vp.add_child(m)
 		var a: AABB = m.get_aabb()
@@ -61,6 +61,35 @@ func _ready() -> void:
 		await snap(vp, "p_" + k)
 		b.queue_free()
 		await wait(1)
+	if part == "guns":
+		vp.size = Vector2i(640, 360)
+		cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+		var i := 0
+		for g in Data.GUNS.keys().slice(17) + ["Katana", "Kukri"]:
+			i += 1
+			if i % 2 != int(OS.get_environment("H")) or not G.models.guns.has(g + ":body"):
+				continue
+			var root := Node3D.new()
+			vp.add_child(root)
+			var box := AABB()
+			for p in ["body", "slide", "handle", "barrel", "trigger", "hammer", "mag", "cyl", "spin"]:
+				if G.models.guns.has(g + ":" + p):
+					var m := MT.inst(G.mesh(g + ":" + p))
+					root.add_child(m)
+					var mt: Dictionary = G.models.guns.meta.get(g, {})
+					if p == "mag" and mt.has("mag"):
+						m.position = Gun.vv(mt.mag)
+					if p in ["barrel", "cyl"] and mt.has("hinge"):
+						m.position = Gun.vv(mt.hinge)
+					var b: AABB = m.transform * m.get_aabb()
+					box = b if box.size == Vector3.ZERO else box.merge(b)
+			var c := box.get_center()
+			cam.look_at_from_position(c + Vector3(-0.10, 0.16, 1.0).normalized() * 3.0, c)
+			cam.size = maxf(box.size.y + box.size.z * 0.5, box.size.x * 9.0 / 16.0) * 1.14
+			cam.near = 0.5
+			await snap(vp, "i_" + g)
+			root.queue_free()
+			await wait(1)
 	if part == "gear":
 		cam.fov = 14
 		var L: Array = []

@@ -133,7 +133,7 @@ static func xf_of(d: Dictionary) -> Transform3D:
 # the fitted hold for this hand on this gun, or empty
 func hold_of() -> Dictionary:
 	if item and is_instance_valid(item):  # a magazine, loose or in the gun, a shell or a speedloader
-		var mk: String = item.id if item is Gun and part in ["mag", "insert"] or item is Item and item.kind == "mag" else "Ammo:" + item.kind if item is Item and item.kind in ["shell", "loader"] else ""
+		var mk: String = item.id if item is Gun and part in ["mag", "insert"] or item is Item and item.kind == "mag" else item.ammo_mesh() if item is Item and item.kind in ["shell", "loader"] else ""
 		if mk != "":
 			return mag_hold(mk, side)
 	if not (item is Gun) or not part in ["grip", "fore"]:

@@ -14,6 +14,7 @@ var fires: Array = []
 var smokes: Array = []
 var shake := 0.0
 var blood_mat: ShaderMaterial
+var print_mat: ShaderMaterial
 var clock := 0.0
 var meat: Array = []
 var mi_ := 0
@@ -63,11 +64,11 @@ static func blob_tex(kind: String, sz := 128) -> ImageTexture:
 	return ImageTexture.create_from_image(im)
 
 func _ready() -> void:
-	for d in [["blood", 340], ["hole", 130], ["scorch", 10]]:
+	for d in [["blood", 420], ["print", 90], ["hole", 130], ["scorch", 10]]:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = d[0] != "blood"
-		mm.use_custom_data = d[0] == "blood"
+		mm.use_colors = not d[0] in ["blood", "print"]
+		mm.use_custom_data = d[0] in ["blood", "print"]
 		var q := QuadMesh.new()
 		q.size = Vector2(1, 1)
 		mm.mesh = q
@@ -76,7 +77,11 @@ func _ready() -> void:
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
 		var m := ShaderMaterial.new()
-		if d[0] == "blood":
+		if d[0] == "print":
+			m.shader = load("res://shaders/blood.gdshader")
+			m.set_shader_parameter("tex", load("res://tex/BloodPrint.png"))
+			print_mat = MT.track(m)
+		elif d[0] == "blood":
 			m.shader = load("res://shaders/blood.gdshader")
 			m.set_shader_parameter("tex", load("res://tex/Blood.png"))
 			blood_mat = MT.track(m)
@@ -218,6 +223,8 @@ func decal(n: String, at: Vector3, nrm: Vector3, size: float, col := Color.WHITE
 	mm.set_instance_transform(i, Transform3D(b.scaled(Vector3.ONE * size), at + nrm * (0.006 + (i % 7) * 0.0007)))
 	mm.set_instance_color(i, col)
 func clear() -> void:
+	pools.clear()
+	soles.clear()
 	for k in decals:
 		decals[k][1] = 0
 		decals[k][0].visible_instance_count = 0
@@ -242,8 +249,8 @@ func stop_all() -> void:
 	RenderingServer.global_shader_parameter_set("g_flash", Vector4.ZERO)
 
 # paint one splat. way = the direction it was thrown in
-func splat(at: Vector3, nrm: Vector3, size: float, kind := 0, way := Vector3.ZERO, spread := 0.0, tall := 1.0) -> void:
-	var D: Array = decals.blood
+func splat(at: Vector3, nrm: Vector3, size: float, kind := 0, way := Vector3.ZERO, spread := 0.0, tall := 1.0, set_ := "blood", thick := 1.0) -> void:
+	var D: Array = decals[set_]
 	var mm: MultiMesh = D[0]
 	var i: int = D[1] % mm.instance_count
 	D[1] += 1
@@ -253,8 +260,8 @@ func splat(at: Vector3, nrm: Vector3, size: float, kind := 0, way := Vector3.ZER
 		y = (Vector3.UP if absf(nrm.y) < 0.9 else Vector3.RIGHT).slide(nrm).rotated(nrm, randf() * TAU)
 	y = y.normalized()
 	var b := Basis(y.cross(nrm), y, nrm)
-	mm.set_instance_transform(i, Transform3D(Basis(b.x * size * (1.0 if randf() < 0.5 else -1.0), b.y * size * tall, b.z), at + nrm * (0.006 + (i % 11) * 0.0006)))
-	mm.set_instance_custom_data(i, Color(kind, clock, spread, 1.0))
+	mm.set_instance_transform(i, Transform3D(Basis(b.x * size * (1.0 if randf() < 0.5 or set_ == "print" else -1.0), b.y * size * tall, b.z), at + nrm * (0.006 + (i % 11) * 0.0006)))
+	mm.set_instance_custom_data(i, Color(kind, clock, spread, thick))
 # throw blood through the air and see what it lands on
 func fling(at: Vector3, d: Vector3, size: float, far := 3.4) -> void:
 	var h: Dictionary = G.world.ray(at, at + d * far, 1)
@@ -271,7 +278,31 @@ func fling(at: Vector3, d: Vector3, size: float, far := 3.4) -> void:
 	if wall and size > 0.42 and randf() < 0.75:  # and it runs
 		var L := sz * randf_range(0.8, 1.5)
 		splat(h.position + Vector3.DOWN * (L * 0.46 - sz * 0.06), h.normal, L, 6, Vector3.UP, randf_range(4.0, 10.0))
+var pools: Array = []
+var soles := {}  # who has wet shoes, and for how many more steps
+func step(id: int, at: Vector3, yaw: float, foot: int) -> void:
+	if G.opts.gore < 2:
+		return
+	for q in pools:
+		if absf(q[0].y - at.y) < 0.5 and Vector2(q[0].x - at.x, q[0].z - at.z).length() < q[1] * 0.40 * clampf((clock - q[2]) / q[3], 0.2, 1.0):
+			if not soles.has(id):
+				G.play("squish", at, 0.4, 0.8, 2.0, 0.1)
+			soles[id] = 11
+			break
+	var n: int = soles.get(id, 0)
+	if n <= 0:
+		return
+	soles[id] = n - 1
+	if n == 1:
+		soles.erase(id)
+	var f := Vector3(sin(yaw), 0, cos(yaw))
+	var h: Dictionary = G.world.ray(at + Vector3.UP * 0.4 + f.rotated(Vector3.UP, PI / 2) * (0.085 if foot == 0 else -0.085), at + Vector3.DOWN * 0.5, 1)
+	if h and h.normal.y > 0.7:
+		splat(h.position, h.normal, 0.31, foot, f, 0.02, 1.0, "print", n / 11.0)
 func pool(at: Vector3, nrm: Vector3, size: float, secs := 14.0) -> void:
+	pools.append([at, size, clock, secs])
+	if pools.size() > 14:
+		pools.pop_front()
 	splat(at, nrm, size, 7, Vector3.ZERO, secs)
 
 func blood(at: Vector3, dir: Vector3, k := 1.0, through := false) -> void:
@@ -302,8 +333,8 @@ func gib_splash(at: Vector3) -> void:
 	emit("mist", at, Vector3.UP)
 	emit("mist", at + Vector3.UP * 0.1, Vector3.UP, 0.7)
 	G.play("gore", at, 1.2)
-	gobs(at, Vector3.UP * 0.6, 12)
-	for i in 12:
+	gobs(at, Vector3.UP * 0.6, 15)
+	for i in 14:
 		fling(at, Vector3(randf_range(-1, 1), randf_range(-1, 0.35), randf_range(-1, 1)).normalized(), randf_range(0.4, 0.95))
 	splash_player(at, 2.0)
 # standing close gets you messy
@@ -316,29 +347,9 @@ func splash_player(at: Vector3, k: float) -> void:
 		if d < 1.1 + k * 0.4 and randf() < 1.2 - d * 0.6:
 			P.bloody(h, clampf(k * 0.6, 0.3, 1.0))
 # lumps of meat: real little bodies that stick a mark where they land
+const BITS := ["Meat0", "Meat1", "Skin0", "Meat2", "Bone0", "Meat3", "Meat4", "Skin1", "Bone1", "Meat0", "Meat2", "Bone2"]
 func _make_meat() -> void:
-	var shapes := []
-	var rn := RandomNumberGenerator.new()
-	rn.seed = 5
-	for k in 4:
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var sp := SphereMesh.new()
-		sp.radius = 0.02
-		sp.height = 0.03
-		sp.radial_segments = 9
-		sp.rings = 5
-		var A := sp.get_mesh_arrays()
-		var f := Vector3(rn.randf_range(60, 130), rn.randf_range(60, 130), rn.randf_range(60, 130))
-		for i in A[Mesh.ARRAY_INDEX]:
-			var v: Vector3 = A[Mesh.ARRAY_VERTEX][i]
-			v *= Vector3(1.5, 0.8, 1.0) * (1.0 + 0.45 * sin(v.x * f.x + k) * sin(v.y * f.y) + 0.35 * sin(v.z * f.z + k * 2.0))
-			st.add_vertex(v)
-		st.generate_normals()
-		shapes.append(st.commit())
-	var red := MT.plain(Color(0.20, 0.012, 0.014))
-	red.set_shader_parameter("rough", 0.16)
-	for i in 26:
+	for i in 44:
 		var rb := RigidBody3D.new()
 		rb.mass = 0.04
 		rb.collision_layer = 0
@@ -349,13 +360,11 @@ func _make_meat() -> void:
 		rb.angular_damp = 6.0
 		var cs := CollisionShape3D.new()
 		var ss := SphereShape3D.new()
-		ss.radius = 0.014
+		ss.radius = 0.012
 		cs.shape = ss
 		rb.add_child(cs)
-		var mi := MeshInstance3D.new()
-		mi.mesh = shapes[i % 4]
-		mi.material_override = red
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var mi := MT.inst(G.mesh("Gore:" + (BITS[i % 12] if i < 36 else ["Brain0", "Brain1", "Brain2", "Brain0", "Brain1", "Brain2", "Eye", "Eye"][i - 36])))
+		mi.visibility_range_end = 26.0
 		rb.add_child(mi)
 		rb.contact_monitor = true
 		rb.max_contacts_reported = 1
@@ -372,10 +381,12 @@ func _landed(_b, e: Array) -> void:
 	if h:
 		splat(h.position, h.normal, randf_range(0.14, 0.3), randi() % 3, Vector3.ZERO, 0.1)
 	G.play("squish", p, 0.35, 1.2, 2.0, 0.05)
-func gobs(at: Vector3, dir: Vector3, n: int) -> void:
+var br_ := 0
+func gobs(at: Vector3, dir: Vector3, n: int, brain := false) -> void:
 	for i in n:
-		mi_ = (mi_ + 1) % meat.size()
-		var e: Array = meat[mi_]
+		mi_ = (mi_ + 1) % 36
+		br_ = (br_ + 1) % 8
+		var e: Array = meat[36 + br_ if brain else mi_]
 		var rb: RigidBody3D = e[0]
 		e[1] = 40.0
 		e[2] = false
@@ -383,7 +394,7 @@ func gobs(at: Vector3, dir: Vector3, n: int) -> void:
 		rb.visible = true
 		rb.global_transform = Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf()) * TAU), at + Vector3(randf_range(-0.06, 0.06), randf_range(-0.05, 0.05), randf_range(-0.06, 0.06)))
 		rb.scale = Vector3.ONE
-		(rb.get_child(1) as MeshInstance3D).scale = Vector3.ONE * randf_range(0.35, 0.95)
+		(rb.get_child(1) as MeshInstance3D).scale = Vector3.ONE * (randf_range(0.7, 1.0) if brain else randf_range(0.45, 1.05))
 		rb.linear_velocity = dir * randf_range(1.2, 4.0) + Vector3(randf_range(-1.4, 1.4), randf_range(0.2, 2.6), randf_range(-1.4, 1.4))
 		rb.angular_velocity = Vector3(randf_range(-20, 20), randf_range(-20, 20), randf_range(-20, 20))
 func impact(at: Vector3, n: Vector3, big := false) -> void:
@@ -556,6 +567,7 @@ func smoked(a: Vector3, b: Vector3) -> bool:
 func _process(dt: float) -> void:
 	clock += dt
 	blood_mat.set_shader_parameter("now", clock)
+	print_mat.set_shader_parameter("now", clock)
 	for e in meat:
 		if e[1] > 0.0:
 			e[1] -= dt

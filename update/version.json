@@ -1,28 +1,33 @@
 {
- "version": "4.1.1",
- "build": 10,
+ "version": "4.2",
+ "build": 11,
  "base": 4,
- "notes": "The helicopter comes back for you, much smoother missions, and ammo sits behind you.",
+ "notes": "29 new guns, big recoil, real patches, 8 new cars with new insides, new people, far more gore and smarter suspects.",
  "parts": [
   {
-   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b10/patch0.pck",
-   "sha256": "0d6d2edf8b144ccf763be316210b84e1314726ec4d6d5c015e0b0572bba38a36",
-   "size": 94111952
+   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b11/patch0.pck",
+   "sha256": "b88acd3a02b6033c196be343bdd23be1c3cd7c1f0a9a75579edba751407aa1a1",
+   "size": 92994648
   },
   {
-   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b10/patch1.pck",
-   "sha256": "c295fd93b3fc3768f866270b9ac6b95a3adf36b3cd3b1049c77e55ce3457fa2b",
-   "size": 88568420
+   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b11/patch1.pck",
+   "sha256": "6bf12ca2f36435c6b67fd35f374bc3558b401adf7ae3b03920d5ef0ecc1e3c57",
+   "size": 93897992
   },
   {
-   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b10/patch2.pck",
-   "sha256": "a9092ad371c935adfcf11861fcc4c82659f2ca606a779f1f0484b9b7360e272d",
-   "size": 82797340
+   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b11/patch2.pck",
+   "sha256": "4d6ce17f0ae2152cfd8984c53e197ed12c94bf2a5116c5bd00d34a5b4a6887c9",
+   "size": 94315260
   },
   {
-   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b10/patch3.pck",
-   "sha256": "b916d5cee20a4aa2b2cc4e4576fe8b01a59f7980aa1f8381935892c49b3425f6",
-   "size": 34476896
+   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b11/patch3.pck",
+   "sha256": "ac6a3de5d633fcc2ad8342f07bf87e4aadc17355421d81708c3be7aad5773b7c",
+   "size": 92293932
+  },
+  {
+   "url": "https://raw.githubusercontent.com/cheetdoug-wq/viper-district-vr/main/update/b11/patch4.pck",
+   "sha256": "9c2d62e86c24eb38c3cfd12a315101a426b75cf95ae72c0cb961b8be4ad705d4",
+   "size": 83300532
   }
  ],
  "apk": "https://github.com/cheetdoug-wq/viper-district-vr/raw/main/ViperDistrictVR.apk",

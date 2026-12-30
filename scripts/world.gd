@@ -135,9 +135,11 @@ func load_map(n: String) -> void:
 		var c: Array = data.cars[ci]
 		var k: String = "ride" if ci == mine else c[0]
 		if k.begins_with("Sedan"):  # a street full of different cars, the same ones every time
-			var pool := ["SedanGreen", "Wagon", "SedanSilver", "Pickup", "SedanRed", "SedanBlack", "Coupe", "SedanSilver", "Muscle", "GWagon"]
+			var pool := ["SedanGreen", "Wagon", "SedanSilver", "Pickup", "SedanRed", "SedanBlack", "Coupe", "SedanSilver", "Muscle", "GWagon", "Taxi", "Import", "Luxury", "Saloon", "Taxi", "Import", "Skyline", "Turbo", "Luxury", "Lowrider"]
 			k = pool[absi(int(c[1] * 7.0 + c[3] * 3.0) + n.length()) % pool.size()]
-		spawn_car(k, Vector3(c[1], c[2] + 0.03, c[3]), c[4])
+		var car := spawn_car(k, Vector3(c[1], c[2] + 0.03, c[3]), c[4])
+		if c[0] != k and k != "ride" and k != "Taxi":
+			car.respray([0, 1, 2, 3, 4, 5, 6, 10, 11, 13, 0, 16, 2, 3, 1, 12][absi(int(c[1] * 5.0 + c[3] * 11.0)) % 16])
 	await tree.process_frame
 	cells = data.cells
 	var L: PackedInt32Array = data.links
@@ -190,6 +192,8 @@ func spawn_car(k: String, at: Vector3, y: float) -> Car:
 		c.badge = true
 	c.setup(k)
 	add_child(c)
+	if c.badge:
+		c.respray(int(G.save.look.get("ridec", 0)))
 	c.global_transform = Transform3D(Basis(Vector3.UP, y), at)
 	c.home = c.global_transform
 	cars.append(c)
@@ -339,6 +343,12 @@ func fire(o: Vector3, d: Vector3, gun: String, who, T := {}) -> void:
 			break
 		if i % 3 == 0:
 			G.fx.tracer(o, end)
+		if i == 0 and am != "less" and (who == null or who is Player or (who is NPC and who.team == "cop")):
+			for k in people:
+				if k.team == "crim" and k.alive and k.state in ["guard", "alert", "fight"]:
+					var q: Vector3 = k.center()
+					if Geometry3D.get_closest_point_to_segment(q, o, end).distance_squared_to(q) < 1.0 and not (groups.has(k)):
+						k.near_miss(o)
 		if who != null and i == 0:
 			var P: Vector3 = G.player.eye()
 			var c := Geometry3D.get_closest_point_to_segment(P, o, end)

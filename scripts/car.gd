@@ -51,7 +51,7 @@ var floor_hp := 0.0  # cannot be worn down below this
 var crew: Body  # somebody at the wheel
 var pace := 15.0
 # mass kg, health, push, top speed m/s, deep engine note
-const SPEC := {"Police": [1500.0, 520.0, 10.4, 31.0, true], "PoliceSUV": [2100.0, 700.0, 10.2, 30.0, true], "Muscle": [1550.0, 460.0, 11.2, 32.0, true], "Coupe": [1250.0, 380.0, 10.2, 31.0, false], "GWagon": [2300.0, 640.0, 9.0, 27.0, true], "SedanBlack": [1300.0, 420.0, 8.6, 27.0, false]}
+const SPEC := {"Police": [1500.0, 520.0, 10.4, 31.0, true], "PoliceSUV": [2100.0, 700.0, 10.2, 30.0, true], "Muscle": [1550.0, 460.0, 11.2, 32.0, true], "Coupe": [1250.0, 380.0, 10.2, 31.0, false], "GWagon": [2300.0, 640.0, 9.0, 27.0, true], "SedanBlack": [1300.0, 420.0, 8.6, 27.0, false], "Classic": [1450.0, 480.0, 9.8, 29.0, true], "Taxi": [1600.0, 520.0, 8.4, 27.0, true], "Import": [950.0, 330.0, 8.6, 27.0, false], "Luxury": [1650.0, 520.0, 8.8, 28.0, true], "Lowrider": [1100.0, 380.0, 11.8, 32.0, true], "Saloon": [1700.0, 480.0, 9.8, 31.0, true], "Skyline": [1350.0, 400.0, 11.4, 33.0, false], "Turbo": [1250.0, 380.0, 11.6, 33.5, false]}
 var push := 7.8
 var top_v := 27.0
 var deep := false
@@ -73,7 +73,7 @@ var lead: Car  # keeps its distance to this one
 
 func setup(k: String) -> Car:
 	kind = k
-	police = badge or k in ["Police", "PoliceSUV", "Swat"]
+	police = badge or k in ["Police", "PoliceSUV", "Swat", "Classic"]
 	van = k in ["Van", "Swat", "Ambulance"]
 	var C: Dictionary = G.models.cars
 	M = C.meta[k]
@@ -157,6 +157,8 @@ func setup(k: String) -> Car:
 	var pm := PhysicsMaterial.new()
 	pm.friction = 0.25
 	physics_material_override = pm
+	if police and not van:
+		kit()
 	dash = Label3D.new()
 	dash.pixel_size = 0.0007
 	dash.font_size = 40
@@ -166,6 +168,125 @@ func setup(k: String) -> Car:
 	dash.visible = false
 	add_child(dash)
 	return self
+# another colour for the bodywork; lettering and chrome stay
+func respray(i: int) -> void:
+	if i <= 0 or i >= Data.CARPAINT.size():
+		return
+	var key := "spray%d" % i
+	if not MT.cache.has(key):
+		var m := MT.get_mat("PaintBlack").duplicate()
+		var c: Color = Data.CARPAINT[i][1]
+		m.set_shader_parameter("color", Vector3(c.r, c.g, c.b))
+		MT.cache[key] = MT.track(m)
+	for mi in find_children("*", "MeshInstance3D", true, false):
+		var am := mi.mesh as ArrayMesh
+		if am:
+			for s in am.get_surface_count():
+				if am.surface_get_name(s).begins_with("Paint"):
+					mi.set_surface_override_material(s, MT.cache[key])
+# a flat piece of the dashboard picture, facing the driver
+static func card(px: Rect2, w: float, h: float, curve := 0.0) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var u := Rect2(px.position / 1024.0, px.size / 1024.0)
+	for i in 8:
+		for c in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]:
+			var x: float = (i + c[0]) / 8.0
+			st.set_uv(Vector2(u.position.x + u.size.x * x, u.position.y + u.size.y * c[1]))
+			st.set_normal(Vector3(-1, 0, 0))
+			st.add_vertex(Vector3(-curve * absf(x - 0.5) * absf(x - 0.5) * 4.0, (0.5 - c[1]) * h, (x - 0.5) * w))
+	return st.commit()
+static var cards := {}
+func pic(id: String, px: Rect2, w: float, h: float, lit: float, par: Node3D, at: Vector3, tilt := 0.0) -> MeshInstance3D:
+	if not cards.has(id):
+		cards[id] = card(px, w, h, 0.01 if id == "dials" else 0.0)
+	var mi := MeshInstance3D.new()
+	mi.mesh = cards[id]
+	var key := "dash" + id
+	if not MT.cache.has(key):
+		var m := MT.get_mat("V_Dash", true).duplicate()
+		m.set_shader_parameter("glow", lit)
+		MT.cache[key] = MT.track(m)
+	mi.material_override = MT.cache[key]
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	par.add_child(mi)
+	mi.position = at
+	mi.rotation.z = tilt
+	return mi
+func slab(par: Node3D, size: Vector3, at: Vector3, mat := "GunDark", tilt := 0.0) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var b := BoxMesh.new()
+	b.size = size
+	mi.mesh = b
+	mi.material_override = MT.get_mat(mat, true)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	par.add_child(mi)
+	mi.position = at
+	mi.rotation.z = tilt
+	return mi
+# dials with moving needles, made the first time somebody sits down
+var dial_s: Node3D
+var dial_r: Node3D
+func cluster() -> void:
+	if dial_s:
+		return
+	var n := Node3D.new()
+	add_child(n)
+	n.position = wc + Vector3(0.175, 0.075, 0)
+	n.rotation.z = -0.30
+	slab(n, Vector3(0.05, 0.128, 0.325), Vector3(0.036, 0, 0))
+	slab(n, Vector3(0.10, 0.012, 0.335), Vector3(-0.008, 0.069, 0), "GunDark", 0.10)
+	pic("dials", Rect2(0, 0, 1024, 384), 0.306, 0.115, 0.55, n, Vector3.ZERO)
+	for q in [[(215.0 / 1024.0 - 0.5) * 0.306, 0], [(809.0 / 1024.0 - 0.5) * 0.306, 1]]:
+		var p := Node3D.new()
+		n.add_child(p)
+		p.position = Vector3(-0.0075, (0.5 - 196.0 / 384.0) * 0.115, q[0])
+		p.rotation.x = deg_to_rad(-135.0)
+		var h := slab(p, Vector3(0.001, 0.040, 0.0026), Vector3(0, 0.016, 0), "LightTail")
+		h.material_override = MT.plain(Color(0.9, 0.09, 0.03), 0.8)
+		slab(p, Vector3(0.004, 0.010, 0.010), Vector3.ZERO, "MetalDark")
+		if q[1] == 0:
+			dial_s = p
+		else:
+			dial_r = p
+# what makes it a police car inside: laptop on its arm, radio and siren box, the cage
+func kit() -> void:
+	var n := Node3D.new()
+	add_child(n)
+	n.position = Vector3(wc.x - 0.02, wc.y - 0.10, wc.z + 0.40)
+	n.rotation.y = 0.35
+	slab(n, Vector3(0.21, 0.022, 0.30), Vector3.ZERO)
+	pic("keys", Rect2(0, 800, 640, 224), 0.28, 0.12, 0.0, n, Vector3(-0.012, 0.0125, 0), -PI / 2)
+	slab(n, Vector3(0.014, 0.205, 0.30), Vector3(0.128, 0.105, 0), "GunDark", -0.30)
+	pic("screen", Rect2(0, 400, 640, 400), 0.282, 0.180, 0.95, n, Vector3(0.1195, 0.105, 0), -0.30)
+	slab(n, Vector3(0.03, 0.26, 0.03), Vector3(0.04, -0.14, 0), "MetalDark")
+	var b := Node3D.new()
+	add_child(b)
+	b.position = Vector3(wc.x + 0.10, wc.y - 0.245, 0.03)
+	slab(b, Vector3(0.10, 0.20, 0.20), Vector3(0.052, 0, 0), "GunDark", -0.35)
+	pic("radio", Rect2(640, 400, 384, 400), 0.19, 0.19, 0.35, b, Vector3(0.001, -0.002, 0), -0.35)
+	var g := Node3D.new()
+	add_child(g)
+	g.position = Vector3(seat_at.x - 0.52, 0, 0)
+	var y0 := seat_at.y - 0.45
+	var y1 := float(M.roof) - 0.09
+	var half: float = absf(M.wf[2]) - 0.17
+	for z in [-half, 0.0, half]:
+		slab(g, Vector3(0.025, y1 - y0, 0.025), Vector3(0, (y0 + y1) * 0.5, z), "MetalDark")
+	for y in [y0, seat_at.y - 0.08, y1]:
+		slab(g, Vector3(0.025, 0.025, half * 2.0), Vector3(0, y, 0), "MetalDark")
+	slab(g, Vector3(0.012, 0.40, half * 2.0), Vector3(0, y0 + 0.19, 0), "GunDark")
+	var q := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(half * 2.0, y1 - seat_at.y + 0.08)
+	pm.orientation = PlaneMesh.FACE_X
+	q.mesh = pm
+	q.material_override = MT.get_mat("ChainLink")
+	g.add_child(q)
+	q.position = Vector3(0, (seat_at.y - 0.08 + y1) * 0.5, 0)
+	for m in find_children("*", "MeshInstance3D", true, false):
+		if n.is_ancestor_of(m) or b.is_ancestor_of(m) or g.is_ancestor_of(m):
+			m.visibility_range_end = 9.0
 func shape(s: Shape3D, p: Vector3) -> void:
 	var c := CollisionShape3D.new()
 	c.shape = s
@@ -196,7 +317,7 @@ func enter(P: Player) -> void:
 	P.climbers.clear()
 	P.recentre_seat()
 	seat_player(P)
-	dash.visible = true
+	cluster()
 	add_collision_exception_with(P)
 	P.turn(0)
 	for h in [P.L, P.R]:
@@ -570,7 +691,9 @@ func sound(_dt: float, slip: float, v: float) -> void:
 			var a := clampf(1.0 - absf(rpm - c) / 0.44, 0.0, 1.0)
 			(eng[i] as AudioStreamPlayer3D).volume_db = linear_to_db(maxf(0.0005, a * (0.5 + throttle * 0.4)))
 			eng[i].pitch_scale = clampf((0.75 + rpm * 0.9) / (0.75 + c * 0.9), 0.5, 2.0) * lerpf(0.6, 1.0, G.slow)
-		dash.text = "%d km/h" % int(absf(v) * 3.6)
+		if dial_s:
+			dial_s.rotation.x = deg_to_rad(-135.0 + 270.0 * clampf(absf(v) * 3.6 / 220.0, 0.0, 1.0))
+			dial_r.rotation.x = deg_to_rad(-135.0 + 270.0 * clampf(0.09 + rpm * 0.80, 0.0, 1.0))
 	if slip > 3.0 and absf(v) > 3.0:
 		if skid == null:
 			skid = AudioStreamPlayer3D.new()

@@ -111,6 +111,10 @@ static func get_mat(n: String, item := false) -> ShaderMaterial:
 			m.set_shader_parameter("nk", 0.35)
 		if n.begins_with("V_Cab"):
 			m.set_shader_parameter("tint", Vector3.ONE * 1.9)
+		if n == "V_Gore":
+			m.set_shader_parameter("tint", Vector3(0.52, 0.27, 0.27))
+		if n == "V_Guts":
+			m.set_shader_parameter("tint", Vector3(0.34, 0.135, 0.135))
 		if n.begins_with("Front") or n == "Shops":
 			m.shader = shader("front")
 		if n == "Sand":

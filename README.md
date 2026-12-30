@@ -8,7 +8,17 @@ A police tactical shooter for Meta Quest 2, 3, 3S and Pro. Built with Godot 4.5.
 
 Breach locked doors, shout suspects down, watch for the ones who fake it, cuff them or fight them, drive the cruisers, and chase a truck from the door of a police helicopter before you finish it on the ground.
 
-26 missions and random raids across 14 maps, 17 guns you load by hand, a sandbox, and a precinct to walk around in.
+26 missions and random raids across 14 maps, 46 guns you load by hand, a sandbox, and a precinct to walk around in.
+
+## New in 4.2
+
+- **29 new guns:** USP, Beretta, Makarov, Luger, Python, Uzi, MAC-10, P90, UMP, MP7, HK416, AKS-74U, AK-47, a golden AK, AUG, G36K, LR-300, SVD, AWP, Kar98k, Winchester, M82, SPAS-12, coach gun, AA-12, PKM, minigun, grenade launcher and RPG-7. Plus a katana and a kukri. They hang on the new gun wall in the yard, and the armoury has a page for each kind.
+- **Recoil:** guns kick hard. Hold them with both hands, or change it in Settings > Gameplay.
+- **Your officer:** real stitched patches, name tapes and shoulder badges instead of black boxes, tiger, digital, carbon, honeycomb, splatter and galaxy gun finishes, and paint for your cruiser.
+- **Cars:** eight new ones, and every inside is new: dashboards with working dials, seats, doors, and a laptop, radio and cage in police cars.
+- **People:** a SWAT team in full kit, soldiers with night vision, and 13 more new faces.
+- **Blood and guts:** real torn limbs with bone and fat, wounds that soak and run, bellies that open, brains, and bloody footprints.
+- **Smarter suspects:** they duck when rounds go past, shoot blind over cover, cover each other, come at you when you run dry, pick up guns from the floor, and turn up with all the new weapons.
 
 ## New in 4.1.1
 

@@ -87,6 +87,7 @@ var fell_back := false
 var scare := 0.0
 var hunt := 0
 var sup := 0
+var blind_n := 0
 var stay := false  # on duty in the yard, goes nowhere
 var heal_t := 0.0
 var on_rope = null  # sliding down from the helicopter
@@ -97,6 +98,15 @@ var guard_hp := 0.0
 var beam: MeshInstance3D  # a sniper's laser
 var beam_t := 0.0
 var nades := 0
+var one_nade := false
+static var arms := {}  # what this mission has loaded for each kind
+static var plain := false  # everybody with the usual gun (tests)
+static var loose: Array = []  # guns lying about that somebody unarmed could use
+var pin_t := 0.0  # rounds are coming in close: head down
+var rush_t := 0.0  # going for it while you reload
+var rush_look := 0.0
+var fetch: Item = null
+var fetch_t := 0.0
 var nade_t := 6.0
 const SHIELD_W := 0.30
 const SHIELD_LO := 0.42
@@ -104,7 +114,12 @@ const SHIELD_HI := 1.60
 
 func setup(k: String, at: Vector3, y: float) -> NPC:
 	kind = k
-	K = Data.KINDS[k]
+	K = Data.KINDS[k].duplicate()
+	if Data.ARMS.has(k) and not plain:
+		K.gun = arms.get(k, Data.ARMS[k]).pick_random()
+		if not K.has("nade") and k in ["rifleman", "gunman", "operator", "heavy"] and randf() < 0.14 and int(G.opts.diff) > 0:
+			K.nade = "FragGrenade"
+			one_nade = true
 	team = "civ" if k == "civ" else "cop" if K.get("cop", false) else "crim"
 	var df: float = [0.8, 1.0, 1.2][clampi(int(G.opts.diff), 0, 2)]
 	hp = K.hp * (df if team == "crim" else 1.0)
@@ -139,7 +154,7 @@ func setup(k: String, at: Vector3, y: float) -> NPC:
 		arm(K.gun)
 	if K.get("shield", false):
 		lift_shield()
-	nades = 2 if K.has("nade") else 0
+	nades = (1 if one_nade else 2) if K.has("nade") else 0
 	nade_t = randf_range(5.0, 11.0)
 	state = "cower" if team == "civ" else "guard"
 	think = randf() * 0.4
@@ -160,12 +175,12 @@ static func dress(k: String) -> Dictionary:
 	if used.size() > 9:
 		used.pop_front()
 	var lk := {"who": who}
-	if randf() < Data.VEIL.get(k, 0.0):
+	if randf() < Data.VEIL.get(k, 0.0) and not who in ["N_Fsb", "N_Swat", "Fire_Male_03"]:  # those have their faces covered already
 		lk.veil = 1 if k in ["heavy", "elite", "gunner"] else [1, 1, 2, 2, 3, 4].pick_random()
 		if who in ["Male_Adult_17", "Male_Adult_18", "Male_Adult_04", "Delivery_Male_01", "Construction_Male_01", "Construction_Male_04"] and k != "heavy":
 			lk.veil = 2  # they already wear something on their head
 		lk.veil_c = Data.VEIL_C.pick_random() if k != "heavy" else Data.VEIL_C[0]
-	if k != "civ" and not k in Data.BOSSES and not Data.KINDS[k].get("cop", false) and not k in ["cop", "suit", "elite", "gunner"]:
+	if k != "civ" and not k in Data.BOSSES and not Data.KINDS[k].get("cop", false) and not k in ["cop", "suit", "elite", "gunner"] and not who.begins_with("N_"):
 		lk.tint = [Vector3.ONE, Vector3.ONE, Vector3(0.6, 0.6, 0.65), Vector3(0.85, 0.7, 0.6), Vector3(0.65, 0.75, 0.65)].pick_random()
 		lk.legs = [Vector3.ONE, Vector3(0.6, 0.6, 0.62), Vector3(0.8, 0.75, 0.65)].pick_random()
 	return lk
@@ -455,6 +470,11 @@ func move(dt: float) -> void:
 	vel = vel.lerp(w, 1.0 - exp(-10.0 * dt))
 	if vel.length() < 0.02:
 		return
+	stride += Vector2(vel.x, vel.z).length() * dt
+	if stride > 0.78:
+		stride = 0.0
+		foot_ = 1 - foot_
+		G.fx.step(get_instance_id(), global_position, yaw, foot_)
 	var n := global_position + vel * dt
 	var g: float = G.world.floor_at(n, global_position.y)
 	if g < -900.0:  # no floor there: slide along the edge instead of stopping dead
@@ -743,7 +763,7 @@ func dodge_nade(dt: float) -> bool:
 	return false
 func click() -> void:
 	var GD: Dictionary = Data.GUNS.get(gun, {})
-	G.play("mago_" + ("b" if gun in ["Lmg", "Sniper", "Dmr"] else "p" if float(GD.get("mass", 1.0)) < 2.0 else "r"), eye(), 0.6)
+	G.play("mago_" + ("b" if float(GD.get("mass", 1.0)) > 5.0 or GD.has("zoom") else "p" if float(GD.get("mass", 1.0)) < 2.0 else "r"), eye(), 0.6)
 # ---- cover
 const LOW := 1.0  # top of the head when tucked right down
 # a spot close by that the other one cannot see, with somewhere to shoot from
@@ -791,6 +811,87 @@ func find_cover(tp: Vector3, far: bool) -> bool:
 			peek_at = pk
 			low = up
 	return best > -1e8
+# a round went right past
+func near_miss(o: Vector3) -> void:
+	if not hostile() or dummy or body.ragged or ride:
+		return
+	if state in ["guard", "alert"]:
+		if state == "guard" and randf() < 0.5:
+			say("hear", true)
+		see = maxf(see, 0.3)
+		last = o * Vector3(1, 0, 1) + Vector3.UP * global_position.y
+		G.world.alarm(global_position, last)
+		return
+	if state != "fight" or K.get("boss", false) or guard_vis:
+		return
+	pin_t = minf(2.6, pin_t + 0.55 * (1.35 - K.brave * 0.6))
+	morale -= 0.012
+	rush_t = 0.0
+	if phase == "peek" and pin_t > 0.7:
+		ph_t = 0.0
+	elif phase == "hide":
+		ph_t = maxf(ph_t, minf(pin_t, 1.6))
+	elif phase == "":
+		find_t = minf(find_t, 0.1)
+# somebody of ours is out in the open and needs you to keep your head down
+func mate_moving() -> bool:
+	for n in G.world.people:
+		if n != self and n.team == "crim" and n.alive and n.state == "fight" and (n.flank_t > 0.0 or n.rush_t > 0.0 or n.phase == "run") and n.global_position.distance_squared_to(global_position) < 400.0:
+			return true
+	return false
+# you are out of rounds and close enough to jump
+func you_are_dry() -> bool:
+	var P: Player = G.player
+	var any := false
+	for h in [P.L, P.R]:
+		if h.item is Gun and h.part == "grip":
+			any = true
+			if h.item.live() > 0:
+				return false
+	return any and P.alive and not P.car
+# bare hands or a knife, and there is a gun lying on the floor
+func fetch_tick(dt: float) -> bool:
+	fetch_t -= dt
+	if fetch != null and (not is_instance_valid(fetch) or fetch.held() or fetch.is_queued_for_deletion() or fetch_t < 0.0):
+		fetch = null
+		fetch_t = 2.0
+	if fetch == null:
+		if fetch_t > 0.0:
+			return false
+		fetch_t = randf_range(0.5, 0.9)
+		var bd := 6.5
+		for q in loose.duplicate():
+			if not is_instance_valid(q) or q.is_queued_for_deletion():
+				loose.erase(q)
+				continue
+			var ds: float = q.global_position.distance_to(global_position)
+			if ds < bd and not q.held() and absf(q.global_position.y - global_position.y) < 1.2 and q.global_position.distance_to(G.player.feet()) > 1.6 and not G.world.people.any(func(n): return n != self and n.alive and n.fetch == q):
+				bd = ds
+				fetch = q
+		if fetch == null:
+			return false
+		fetch_t = 5.0
+		phase = ""
+		melee_t = -1.0
+		go(G.world.near_spot(fetch.global_position, 0.6), K.speed)
+	if Vector2(fetch.global_position.x - global_position.x, fetch.global_position.z - global_position.z).length() < 0.85:
+		var g: String = fetch.id
+		loose.erase(fetch)
+		fetch.queue_free()
+		fetch = null
+		path = []
+		arm(g)
+		clip_n = maxi(1, int(Data.GUNS[g].mag * randf_range(0.4, 1.0)))
+		K.aim = maxf(K.aim, 0.06)
+		cool = randf_range(0.9, 1.4)
+		G.play("slide_back", center(), 0.8)
+		pick_anim()
+		return true
+	if pi_ >= path.size():
+		fetch_t = minf(fetch_t, 0.3)
+	if vel.length() > 0.2:
+		yaw = lerp_angle(yaw, atan2(vel.x, vel.z), 1.0 - exp(-10.0 * dt))
+	return true
 # true while it decides where they stand
 func cover_tick(dt: float, tp: Vector3, fl: float) -> bool:
 	blind_t = 0.0 if sees else blind_t + dt
@@ -945,7 +1046,12 @@ func brain(dt: float) -> void:
 	think -= dt
 	if think <= 0.0:
 		think = 0.16 + randf() * 0.1 + visible_d * 0.004
+		var had := sees
 		sees = look_round()
+		if had and not sees:  # you slipped out of sight: they guess where you were heading
+			var gv: Vector3 = (foe.vel if foe else G.player.velocity) * Vector3(1, 0, 1)
+			if gv.length() > 0.6:
+				last = G.world.near_spot(last + gv.limit_length(4.0) * 0.8, 0.8)
 		if sees:
 			last = foe_feet()
 	if sees:
@@ -1018,7 +1124,7 @@ func spot() -> void:
 # three on one: somebody goes round the side while the others keep you busy
 func try_flank() -> void:
 	var L: Array = G.world.people.filter(func(n): return n != self and n.team == "crim" and n.alive and n.state == "fight" and n.global_position.distance_to(global_position) < 22.0)
-	if L.size() < 2 or L.any(func(n): return n.flank_t > 0.0):
+	if L.size() < 2 or L.filter(func(n): return n.flank_t > 0.0).size() >= (2 if L.size() > 3 else 1):
 		return
 	var f := last
 	var me := (global_position - f) * Vector3(1, 0, 1)
@@ -1063,7 +1169,10 @@ func fight(dt: float) -> void:
 		if randf() < dt * 0.3:
 			say("taunt")
 		return
+	pin_t = maxf(0.0, pin_t - dt)
 	if GD.is_empty():  # knives, bats, fists
+		if fl > 2.6 and fetch_tick(dt):
+			return
 		if melee_t >= 0.0:
 			melee(dt)
 			face(tp, dt)
@@ -1087,8 +1196,24 @@ func fight(dt: float) -> void:
 	var want := atan2(-d.y, fl)
 	aim_p = lerpf(aim_p, clampf(want, -0.9, 0.9), 1.0 - exp(-10.0 * dt))
 	flank_t -= dt
+	rush_t -= dt
+	rush_look -= dt
+	if rush_look <= 0.0:
+		rush_look = 0.3
+		if rush_t <= 0.0 and foe == null and ride == null and pin_t < 0.2 and fl < 15.0 and fl > 4.0 and not K.get("scope", false) and reload_t < 0.0 and hp > max_hp * 0.45 and int(G.opts.diff) > 0 and you_are_dry() and randf() < 0.10 + K.brave * 0.22:
+			rush_t = randf_range(1.6, 2.6)
+			phase = ""
+			go(last, K.speed)
+			say("taunt", true)
+		elif blind_t > 3.5 and flank_t < -6.0 and phase != "run" and foe == null and not K.get("scope", false) and randf() < 0.22:
+			try_flank()
 	var tucked := false
-	if ride == null and not guard_vis and not K.get("scope", false) and not (K.get("close", false) and fl < 14.0):
+	if rush_t > 0.0:
+		if pi_ >= path.size() or fl < 4.0:
+			rush_t = 0.0
+			find_t = 0.6
+		see = maxf(see, 0.7)
+	elif ride == null and not guard_vis and not K.get("scope", false) and not (K.get("close", false) and fl < 14.0):
 		if flank_t > 0.0:
 			if pi_ >= path.size() or sees and fl < 7.0:
 				flank_t = 0.0
@@ -1144,6 +1269,8 @@ func fight(dt: float) -> void:
 				cool = 1.6
 				P.damage(12.0, eye())
 				G.play("clang", eye(), 1.0, 0.7)
+	elif rush_t > 0.0:
+		pass
 	elif K.get("close", false) and fl > 6.0:
 		if pi_ >= path.size() or strafe_t < 0:
 			strafe_t = 1.0
@@ -1161,13 +1288,21 @@ func fight(dt: float) -> void:
 	elif phase == "peek" and not sees and reload_t < 0.0 and cool <= 0.0 and GD.auto and blind_t > 0.3 and blind_t < 6.0:
 		if sup <= 0:  # keeps your head down where they last saw you
 			cool = 0.35
-			if randf() < 0.35:
-				sup = randi_range(3, 7)
+			if pin_t <= 0.0 and randf() < (0.8 if mate_moving() else 0.35):
+				sup = randi_range(4, 9)
 		else:
 			sup -= 1
 			clip_n -= 1
 			cool = GD.rate * 1.3
 			shoot(P, tp)
+	elif phase == "hide" and low and pin_t > 0.5 and reload_t < 0.0 and cool <= 0.0 and foe == null and clip_n > 2 and G.world.clear(eye() + Vector3.UP * 0.4, tp):  # just the gun over the top, no looking
+		blind_n = blind_n - 1 if blind_n > 0 else (randi_range(2, 5) if randf() < 0.3 else 0)
+		cool = maxf(GD.rate * 1.4, 0.18)
+		if blind_n > 0:
+			clip_n -= 1
+			shoot(P, tp + Vector3(randf_range(-1.1, 1.1), randf_range(0.0, 0.9), randf_range(-1.1, 1.1)))
+		else:
+			cool = randf_range(0.8, 1.6)
 	elif sees and not (phase == "hide" and low) and vel.length() < 3.0 and reload_t < 0.0 and cool <= 0.0 and see > 0.55 and absf(wrapf(atan2(d.x, d.z) - yaw, -PI, PI)) < 0.25:
 		if burst <= 0:
 			if not my_turn():
@@ -1265,7 +1400,7 @@ func shoot(P: Player, at := Vector3.INF) -> void:
 	var o := muzzle()
 	var tp := (foe_chest() if at == Vector3.INF else at) + Vector3.UP * randf_range(-0.25, 0.18)
 	var l := o.distance_to(tp)
-	var sk: float = K.aim * [1.7, 1.15, 0.75][clampi(int(G.opts.diff), 0, 2)] * (1.0 + minf(1.0, (foe.vel if foe else P.velocity).length() / 5.0) * 0.8) * (0.8 + minf(1.2, l / 20.0)) * (1.25 if vel.length() > 0.8 else 1.0) * (1.4 if G.slow < 0.6 else 1.0)
+	var sk: float = K.aim * [1.7, 1.15, 0.75][clampi(int(G.opts.diff), 0, 2)] * (1.0 + minf(1.0, (foe.vel if foe else P.velocity).length() / 5.0) * 0.8) * (0.8 + minf(1.2, l / 20.0)) * (1.25 if vel.length() > 0.8 else 1.0) * (1.4 if G.slow < 0.6 else 1.0) * (1.0 + pin_t * 0.45)
 	if K.get("scope", false):
 		sk *= 0.45
 	var e := (tp - o).normalized()
@@ -1285,11 +1420,11 @@ func melee(dt: float) -> void:
 		var P: Player = G.player
 		if foe_ok():
 			if global_position.distance_to(foe.global_position) < 1.75:
-				foe.hit({"p": foe.center(), "seg": 0, "bone": "Spine2", "d": fwd(), "dmg": Data.MELEE[gun].dmg * 0.5 if gun != "" else 9.0, "melee": true, "blade": gun == "Knife"})
-				G.play("flesh" if gun == "Knife" else "hit", foe.center(), 1.0)
+				foe.hit({"p": foe.center(), "seg": 0, "bone": "Spine2", "d": fwd(), "dmg": Data.MELEE[gun].dmg * 0.5 if gun != "" else 9.0, "melee": true, "blade": Data.MELEE.get(gun, {}).get("blade", false)})
+				G.play("flesh" if Data.MELEE.get(gun, {}).get("blade", false) else "hit", foe.center(), 1.0)
 		elif global_position.distance_to(P.feet()) < 1.75 and absf(P.feet().y - global_position.y) < 1.4 and not blocked(P):
 			P.damage(Data.MELEE[gun].dmg * 0.55 if gun != "" else 9.0, eye())
-			G.play("flesh" if gun == "Knife" else "hit", P.chest(), 1.0)
+			G.play("flesh" if Data.MELEE.get(gun, {}).get("blade", false) else "hit", P.chest(), 1.0)
 	if melee_t >= 1.0:
 		melee_t = -1.0
 		cool = randf_range(0.3, 0.9)
@@ -1576,6 +1711,7 @@ func hurt_corpse(h: Dictionary) -> void:
 		body.set_meta("asleep", false)
 		rb.apply_impulse(h.d * clampf(h.dmg * 0.35, 2, 30), h.p - rb.global_position)
 	maybe_cut(h)
+	maybe_spill(h)
 # rubber rounds: it hurts like hell, knocks the fight out of them and leaves them alive
 func rubber(n: int, dmg: float) -> void:
 	if not alive or gone:
@@ -1630,6 +1766,8 @@ func blast(at: Vector3, dmg: float, force: float) -> void:
 		body.par("burn", 0.35)
 # keep hitting the same arm, leg or head and it comes off, whatever you are shooting with
 var meat := {}
+var stride := 0.0
+var foot_ := 0
 func torn(seg: int) -> bool:
 	return G.opts.gore == 2 and float(meat.get(seg, 0.0)) > (190.0 if K.has("vest") else 125.0)
 # what a shot takes off, once they're dead (heads can go at the same moment)
@@ -1654,9 +1792,21 @@ func maybe_cut(h: Dictionary) -> void:
 	elif seg > 2 and (torn(seg) or (sg and near and h.get("pellets", 1) > 1) or f > 84 or (Data.GUNS.get(h.get("gun", ""), {}).get("pen", false) and randf() < 0.14) or (blade and randf() < 0.4)):
 		meat[seg] = 0.0
 		cut(seg, h.d, h.p)
+# a belly that gave way
+func maybe_spill(h: Dictionary) -> void:
+	if G.opts.gore < 2 or alive or body.spilled or h.seg != 0 or K.has("vest") or not (h.get("blast", false) or str(h.get("bone", "")) in ["Hips", "Spine", "Spine1"]):
+		return
+	var f: float = h.dmg * float(h.get("pellets", 1))
+	var big: bool = Data.scatter(h.get("gun", "")) and h.get("dist", 9.0) < 9.0
+	if h.get("blast", false) or (h.get("blade", false) and f > 45.0) or (big and f > 40.0) or f > 75.0 or float(meat.get(0, 0.0)) > 210.0:
+		if randf() < 0.85:
+			body.spill(h.p)
 func cut(seg: int, d: Vector3, p: Vector3, burst_ := false) -> void:
 	if not body.has(seg):
 		return
+	G.play("tear", p, 1.0, 1.0, 3.0, 0.1)
+	if burst_:
+		G.fx.gobs(p, d + Vector3.UP * 0.4, 6 if seg == 1 else 4, true)
 	if seg == 1 and burst_:
 		body.sever(2, false)
 	# off where the shot landed; near a joint it goes at the joint
@@ -1702,6 +1852,10 @@ func drop_gun() -> void:
 	it.life = 120.0
 	if it is Gun and not it.revolving():
 		it.mag_n = clampi(n, 0, it.D.mag - 1)
+	if it is Gun and G.world:
+		loose.append(it)
+		if loose.size() > 12:
+			loose.pop_front()
 func knock(v: Vector3, p: Vector3, secs: float) -> void:
 	if body.ragged or state == "cuffed" and alive:
 		return
@@ -1796,6 +1950,7 @@ func die(h: Dictionary) -> void:
 	vel = Vector3.ZERO
 	if shot:
 		maybe_cut(h)
+		maybe_spill(h)
 	if team == "crim":
 		G.world.shake(self, 0.45 if K.get("boss", false) else 0.22 if body.cuts.size() or (body.mask.x & 0x1fff) != 0x1fff else 0.13)
 	G.game.killed(self, h)

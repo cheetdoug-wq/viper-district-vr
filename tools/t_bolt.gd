@@ -29,7 +29,7 @@ func _ready() -> void:
 	P.teleport(Vector3(-8.0, 0.02, -9.6), PI / 2)
 	await wait(6)
 	print("== Sniper")
-	var it: Gun = await hold_gun("Sniper")
+	var it: Gun = await hold_gun(OS.get_environment("HG") if OS.get_environment("HG") != "" else "Sniper")
 	var n: int = it.mag_n
 	await pull(R)
 	await wait(30)

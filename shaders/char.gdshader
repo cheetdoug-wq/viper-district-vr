@@ -106,16 +106,37 @@ void fragment() {
 		ro = 0.08;
 	}
 	if (hit_n > 0) {
-		float b = 0.0, n1 = 0.5 + 0.25 * (sin(rest.x * 71.0 + sin(rest.y * 53.0) * 2.0) + sin(rest.y * 83.0 + sin(rest.z * 61.0) * 2.0));
+		vec3 rn = normalize(cross(dFdx(rest), dFdy(rest)) + vec3(1e-12));
+		float hole = 9.0, run = 0.0, b = 0.0, n1 = 0.5 + 0.25 * (sin(rest.x * 71.0 + sin(rest.y * 53.0) * 2.0) + sin(rest.y * 83.0 + sin(rest.z * 61.0) * 2.0));
 		for (int i = 0; i < 8; i++) {
 			if (i >= hit_n) { break; }
 			vec3 q = rest - hits[i].xyz;
+			float off_ = dot(q, rn);
+			if (abs(off_) < 0.055) { hole = min(hole, length(q - rn * off_)); }
+			if (q.y < 0.0 && dot(q, q) < hits[i].w * hits[i].w * 16.0) {  // it runs down in thin lines, further the longer it bleeds
+				float ang = q.x * 95.0 + q.z * 71.0, ln = 0.5 + 0.5 * sin(ang + sin(ang * 0.37 + float(i) * 2.0) * 2.2 + sin(rest.y * 26.0) * 0.35);
+				float reach_ = hits[i].w * (1.5 + 2.6 * fract(sin(floor(ang / 6.2832 + 0.25) * 12.99 + float(i) * 7.1) * 43758.5));
+				run = max(run, smoothstep(0.80, 0.96, ln) * step(q.y, 0.0) * smoothstep(reach_, reach_ * 0.8, -q.y) * smoothstep(hits[i].w * 0.85, hits[i].w * 0.55, length(q.xz)));
+			}
 			q.y *= q.y < 0.0 ? 0.42 : 1.25;
 			b = max(b, 1.0 - smoothstep(0.55, 1.0, length(q) / hits[i].w + n1 * 0.7 - 0.35));
 		}
 		al = mix(al, vec3(0.13, 0.003, 0.004) * (0.6 + 0.8 * n1), b * 0.94);
 		ro = mix(ro, 0.2, b);
-		me *= 1.0 - b;
+		al = mix(al, vec3(0.17, 0.003, 0.004), run * (1.0 - b) * 0.93);
+		ro = mix(ro, 0.13, max(run, b * 0.6));
+		me *= (1.0 - b) * (1.0 - run);
+		// the hole itself: a dark channel, raw meat round it and a lifted, torn rim
+		float rim = hole + 0.0035 * (n1 - 0.5) + 0.0016 * sin(rest.x * 900.0 + rest.y * 700.0) * sin(rest.z * 800.0 - rest.y * 500.0);
+		if (rim < 0.024) {
+			float raw = 1.0 - smoothstep(0.0090, 0.0130, rim), deep = 1.0 - smoothstep(0.0042, 0.0070, rim);
+			al = mix(al, mix(vec3(0.21, 0.014, 0.013), vec3(0.11, 0.004, 0.005), n1), raw);
+			al = mix(al, vec3(0.24, 0.050, 0.035), (1.0 - smoothstep(0.0135, 0.0165, rim)) * (1.0 - raw) * 0.45);
+			al = mix(al, vec3(0.010, 0.0004, 0.0005), deep);
+			ro = mix(ro, 0.10, raw);
+			vec3 up_ = normalize(gn + 0.0001);
+			n = normalize(n + (1.0 - smoothstep(0.0110, 0.0190, rim)) * 0.8 * normalize(cross(cross(up_, vec3(0.0, 1.0, 0.01)), up_)) * sin(rim * 300.0));
+		}
 	}
 	if (torn > 0.0) {
 		al = mix(al, FRONT_FACING ? vec3(0.11, 0.003, 0.004) : vec3(0.20, 0.018, 0.016), min(1.0, torn * 1.25));

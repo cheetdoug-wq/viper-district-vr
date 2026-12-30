@@ -9,6 +9,7 @@ const EDGE := Color(0.105, 0.150, 0.230)
 var page := "missions"
 var main: Control
 var sel := 0
+var cred_p := 0
 var cal := 0
 var cat := "Guns"
 var sec := "Comfort"
@@ -352,6 +353,7 @@ func p_settings() -> void:
 			opt("Laser sight", "laser", X, s)
 			pick("Officers with you", "squad", [0, 1, 2, 3], ["Alone", "One", "Two", "Three"], L, s * 2)
 			opt("Suspects may fake giving up", "fake", X, s * 2)
+			pick("Gun recoil", "kick", [0.45, 1.0, 1.5], ["Light", "Strong", "Savage"], L, s * 3)
 		"Graphics":
 			var R := func(): G.game.graphics()
 			pick("Sharpness (next start)", "sharp", [0.8, 0.9, 1.0, 1.15, 1.3], ["Fastest", "Fast", "Normal", "Sharp", "Sharpest"], L, 0, R)
@@ -372,6 +374,9 @@ func p_settings() -> void:
 		"Credits":
 			var C: Array = JSON.parse_string(FileAccess.get_file_as_string("res://credits.json"))
 			text(main, "Made with work by", L, 0, 32, TXT, true)
+			if C.size() > 39:
+				put(button("Page %d of %d" % [cred_p + 1, ceili(C.size() / 39.0)], func(): cred_p = (cred_p + 1) % ceili(C.size() / 39.0); draw(), 20, 200, 42), L + 820, -4, 200, 42)
+			C = C.slice(cred_p * 39, cred_p * 39 + 39)
 			for i in C.size():
 				var x := L + (i / 13) * 346.0
 				var y := 54.0 + (i % 13) * 44.0
@@ -389,30 +394,29 @@ func p_armoury() -> void:
 		return p_officer()
 	if bench != "":
 		return p_bench()
-	var tabs := [["Pistols", []], ["Automatics", []], ["Long guns", []], ["Shotguns", []], ["Hand to hand", Data.MELEE.keys()]]
+	var tabs := [["Pistols", []], ["SMGs", []], ["Rifles", []], ["Snipers", []], ["Shotguns", []], ["Heavy", []], ["Hand to hand", Data.MELEE.keys()]]
 	for g in Data.GUNS:
-		var q: Dictionary = Data.GUNS[g]
-		tabs[3 if Data.shells(g) else 0 if q.holster == "hip" else 2 if not q.auto or q.get("pen", false) and q.mag < 30 else 1][1].append(g)
+		tabs[Data.sort_of(g)][1].append(g)
 	apage = clampi(apage, 0, tabs.size() - 1)
 	for t in tabs.size():
-		var b := button(tabs[t][0], func(): apage = t; draw(), 23, 250, 52)
+		var b := button(tabs[t][0], func(): apage = t; draw(), 20, 180, 52)
 		skin(b, Color(0.105, 0.300, 0.680) if t == apage else DEEP, Color(0.100, 0.200, 0.380), 12, BLUE if t == apage else EDGE)
-		put(b, t * 260.0, 0, 250, 52)
+		put(b, t * 188.0, 0, 180, 52)
 	var L: Array = tabs[apage][1]
-	var cw := 316.0
+	var cw := 253.0
 	for i in L.size():
 		var g: String = L[i]
 		var gun: bool = Data.GUNS.has(g)
 		var d: Dictionary = Data.GUNS[g] if gun else Data.MELEE[g]
 		var own: bool = G.game.owns(g)
-		var x := (i % 4) * (cw + 12)
-		var y := 66.0 + (i / 4) * 290.0
+		var x := (i % 5) * (cw + 11)
+		var y := 66.0 + (i / 5) * 290.0
 		flat(main, x, y, cw, 280, box(CARD, 16, 2, EDGE))
 		image(grad(Color(0.10, 0.15, 0.25, 0.85), Color(0.065, 0.090, 0.140, 0.0), true), x + 6, y + 6, cw - 12, 110, null, true)
 		image(pic("i_" + g), x + 12, y + 6, cw - 24, 112)
 		text(main, d.label, x + 16, y + 112, 22, TXT, true, cw - 32).clip_text = true
 		if gun:
-			bar(main, "Damage", d.dmg * d.get("pellets", 1) / 165.0, x + 16, y + 158, cw - 32)
+			bar(main, "Damage", (d.dmg * d.get("pellets", 1) if d.dmg > 0.0 or not g in ["Rpg", "Gl06"] else 165.0) / 165.0, x + 16, y + 158, cw - 32)
 			bar(main, "Speed", 0.085 / d.rate, x + 16, y + 176, cw - 32)
 			bar(main, "Holds", sqrt(d.mag / 100.0), x + 16, y + 194, cw - 32)
 		else:
@@ -454,12 +458,29 @@ func shelves(at: String, L: Array) -> String:
 	for i in L.size():
 		var q: Array = L[i]
 		var on: bool = q[0] == cur
-		var b := button(q[1], func(): shelf[at] = q[0]; draw(), 23, 212, 56)
+		var st := minf(63.0, 576.0 / L.size())
+		var b := button(q[1], func(): shelf[at] = q[0]; draw(), 23 if st > 55.0 else 19, 212, st - 7.0)
 		skin(b, Color(0.105, 0.300, 0.680) if on else DEEP, Color(0.100, 0.200, 0.380), 12, BLUE if on else EDGE)
-		put(b, 0, 62 + i * 63, 212, 56)
+		put(b, 0, 62 + i * st, 212, st - 7.0)
 	return cur
 # rows: [id, name, price, what it does]
 func cards(rows: Array, cur: String, key: String, pick: Callable) -> void:
+	if rows.size() > 9 or (rows.size() and rows[0].size() > 4 and str(rows[0][4]).begins_with("p_")):  # many small ones, mostly picture
+		for i in rows.size():
+			var o: Array = rows[i]
+			var on: bool = o[0] == cur
+			var price: int = o[2]
+			var own: bool = price == 0 or G.opts.unlock or key + o[0] in G.save.own
+			var b := button("", func(): pick.call(o[0], price, o[1]), 22, 200, 110)
+			skin(b, Color(0.105, 0.300, 0.680) if on else CARD, Color(0.100, 0.200, 0.380), 14, BLUE if on else EDGE)
+			b.disabled = not own and int(G.save.cash) < price
+			put(b, 232.0 + (i % 4) * 207, 62.0 + (i / 4) * 116, 200, 110)
+			var im := pic(o[4]) if o[4] != "" else null
+			if im:
+				image(im, 10, 8, 180, 66 if im.get_width() == im.get_height() else 50, b)
+			text(b, o[1], 12, 80, 18, TXT, true, 130).clip_text = true
+			text(b, "On" if on else "Yours" if own else "$%d" % price, 132, 80, 17, TXT if on else GREEN if own else GOLD, true, 58, HORIZONTAL_ALIGNMENT_RIGHT)
+		return
 	for i in rows.size():
 		var o: Array = rows[i]
 		var on: bool = o[0] == cur
@@ -494,7 +515,7 @@ func p_bench() -> void:
 		var c := int(f.get("paint", 0))
 		for i in Data.PAINT.size():
 			var p: Array = Data.PAINT[i]
-			swatch(p[1], p[2], 232.0 + (i % 8) * 100, 62 + (i / 8) * 76, c == i, func(): G.game.fit_gun(g, "paint", i, 0, p[0]), 90)
+			swatch(p[1], p[2] if p[2] != null else null, 232.0 + (i % 8) * 100, 62 + (i / 8) * 76, c == i, func(): G.game.fit_gun(g, "paint", i, 0, p[0]), 90)
 		text(main, Data.PAINT[c][0], 232, 62 + ((Data.PAINT.size() + 7) / 8) * 76 + 8, 28, GOLD, true)
 	else:
 		var R: Array = []
@@ -508,26 +529,32 @@ func p_bench() -> void:
 	put(button("Back", func(): bench = ""; draw(), 26, 200, 62), 0, 646, 200, 62)
 	put(button("Strip it back", func(): G.save.fit.erase(g); G.write(); G.game.refit(g); draw(), 24, 220, 62), 214, 646, 220, 62)
 	var T := Data.tuned(g, f)
-	bar(main, "Damage", T.dmg * T.get("pellets", 1) / 165.0, 470, 662, 250)
+	bar(main, "Damage", (T.dmg * T.get("pellets", 1) if not bench in ["Rpg", "Gl06"] else 165.0) / 165.0, 470, 662, 250)
 	bar(main, "Holds", sqrt(T.mag / 100.0), 470, 690, 250)
 	bar(main, "Speed", 0.085 / T.rate, 770, 662, 250)
 	bar(main, "Kick", T.kick / 3.0, 770, 690, 250)
 func p_officer() -> void:
 	text(main, "Your officer", 0, 0, 40, TXT, true)
-	var cur := shelves("officer", [["head", "Headgear"], ["face", "Face"], ["vt", "Vest"], ["patch", "Patch"], ["ride", "Your cruiser"], ["uni", "Uniform"], ["vest", "Gear colour"], ["glove", "Gloves"], ["skin", "Skin"]])
-	if Data.LOOK.has(cur):
-		var L: Array = Data.LOOK[cur][1]
+	var cur := shelves("officer", [["head", "Headgear"], ["face", "Face"], ["vt", "Vest"], ["patch", "Vest patch"], ["tape", "Name tape"], ["sleeve", "Shoulder badge"], ["ride", "Your cruiser"], ["ridec", "Cruiser paint"], ["uni", "Uniform"], ["vest", "Gear colour"], ["glove", "Gloves"], ["skin", "Skin"]])
+	if Data.LOOK.has(cur) or cur == "ridec":
+		var L: Array = Data.LOOK[cur][1] if cur != "ridec" else Data.CARPAINT
 		var on := clampi(int(G.save.look.get(cur, 0)), 0, L.size() - 1)
 		for i in L.size():
 			var c = L[i][1]
 			if cur == "skin":
 				var s: Color = c if c != null else Color(1, 1, 1)
 				c = Color(0.46 * s.r, 0.25 * s.g, 0.17 * s.b)
-			swatch(c, null, 232.0 + (i % 8) * 100, 62, on == i, func(): G.game.wear_it(cur, i, 0, ""), 90)
-		text(main, L[on][0], 232, 146, 28, GOLD, true)
+			swatch(c, null, 232.0 + (i % 8) * 100, 62 + (i / 8) * 68, on == i, func(): G.game.wear_it(cur, i, 0, ""), 90)
+		text(main, L[on][0] if L[on][0] != "" else "As it left the factory", 232, 146 + ((L.size() - 1) / 8) * 68, 28, GOLD, true)
+		if cur == "ridec":
+			para("Goes on every unmarked car you pick as your cruiser. Marked police cars keep their lettering.", 232, 196 + ((L.size() - 1) / 8) * 68, 780, 24, DIM)
 	else:
 		var R: Array = []
-		for o in {"head": Gear.HEAD, "face": Gear.FACE, "vt": Gear.VEST, "patch": Gear.PATCH, "ride": Gear.RIDE}[cur]:
+		for o in {"head": Gear.HEAD, "face": Gear.FACE, "vt": Gear.VEST, "patch": Gear.PATCH, "tape": Gear.TAPE, "sleeve": Gear.SLEEVE, "ride": Gear.RIDE}[cur]:
+			if cur in ["patch", "tape", "sleeve"]:
+				var n := R.size() - (1 if cur == "tape" else 1 if cur == "sleeve" and R.size() > 1 else 0)
+				R.append([o[0], o[1], o[2] if o.size() > 2 else 0, "", "p_%s%d" % [cur, n] if n >= 0 and o[0] != "none" else ""])
+				continue
 			R.append([o[0], o[1], o[2] if o.size() > 2 else 0, o[3] if o.size() > 3 else "", ("c_Police" if o[0] == "" else "c_" + o[0]) if cur == "ride" else "g_" + o[0]])
 		cards(R, str(G.save.look.get(cur, "")), "wear:%s:" % cur, func(id, price, l): G.game.wear_it(cur, id, price, l))
 	put(button("Back", func(): bench = ""; draw(), 26, 200, 62), 0, 646, 200, 62)

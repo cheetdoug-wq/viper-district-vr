@@ -10,6 +10,7 @@ varying vec3 cam;
 varying vec2 at;
 varying float grow;
 varying float dry;
+varying float thick;
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wn = normalize(MODEL_NORMAL_MATRIX * NORMAL);
@@ -18,11 +19,12 @@ void vertex() {
 	at = (clamp(UV, 0.008, 0.992) + vec2(mod(k, 4.0), floor(k / 4.0))) * vec2(0.25, 0.5);
 	float g = clamp(age / max(INSTANCE_CUSTOM.z, 0.001), 0.0, 1.0);
 	grow = 1.0 - (1.0 - g) * (1.0 - g);
+	thick = INSTANCE_CUSTOM.w;
 	dry = clamp((age - 8.0) / 50.0, 0.0, 1.0);
 }
 void fragment() {
 	vec4 t = texture(tex, at);
-	float a = t.a * smoothstep(t.g - 0.05, t.g + 0.01, grow * 1.06);
+	float a = t.a * smoothstep(t.g - 0.05, t.g + 0.01, grow * 1.06) * thick;
 	if (a < 0.02) { discard; }
 	vec3 gn = normalize(wn), v = normalize(cam - wp);
 	// thickness makes the bead edges catch the light

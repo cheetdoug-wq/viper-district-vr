@@ -1,5 +1,6 @@
 extends Rig
 # hats, masks, vests and gun parts: buying, wearing, what they do. PART=wear|guns|dark
+const Gear := preload("res://scripts/gear.gd")
 var cam: Camera3D
 func cam_at(p: Vector3, t: Vector3, f := 45.0) -> void:
 	cam.fov = f
@@ -40,7 +41,7 @@ func wear() -> void:
 		if i % 2 != int(OS.get_environment("H")):
 			i += 1
 			continue
-		G.save.look = {"head": q[0], "face": q[1], "vt": q[2], "patch": q[3], "uni": [0, 1, 2, 0, 5, 3, 4][i], "vest": [0, 0, 1, 0, 4, 2, 3][i]}
+		G.save.look = {"head": q[0], "face": q[1], "vt": q[2], "patch": q[3], "tape": Gear.TAPE[i + 1][0], "sleeve": ["", "TAC", "SKULL", "SNAKE", "DOG", "STAR", "FLAG"][i], "uni": [0, 1, 2, 0, 5, 3, 4][i], "vest": [0, 0, 1, 0, 4, 2, 3][i]}
 		game.rewear()
 		await wait(8)
 		var T: Body = game.twin

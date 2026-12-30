@@ -1,6 +1,6 @@
 class_name Data
-const VERSION := "4.1.1"
-const BUILD := 10  # goes up with every update
+const VERSION := "4.2"
+const BUILD := 11  # goes up with every update
 const APK := 4  # the installed app this code was made for
 const GUNS := {
 	"Handgun": {"label": "Service Pistol", "anim": "pistol", "auto": false, "rate": 0.10, "dmg": 38.0, "mag": 15, "spread": 0.004, "kick": 1.0, "muzzle": Vector3(0.1038, 0.0238, 0), "palm": Vector3(-0.0276, -0.0289, 0.0000), "price": 0, "snd": "g_ppq", "mass": 1.0, "bolt": 0.0317, "bolt_at": Vector3(-0.0229, 0.0229, 0), "bolt_len": 0.0264, "eject": Vector3(0.0317, 0.0282, 0.0088), "holster": "hip", "zone": 0.10, "grip_mag": true, "info": "Accurate sidearm. Always with you.", "sight": Vector3(-0.0194, 0.0312, 0), "sight_k": 0.62, "tip": "SuppP", "light": Vector3(0.0792, -0.0026, 0)},
@@ -20,6 +20,35 @@ const GUNS := {
 	"Sniper": {"label": "Bolt-action Sniper", "anim": "long", "auto": false, "manual": true, "rate": 0.30, "dmg": 190.0, "mag": 5, "spread": 0.0003, "kick": 3.0, "muzzle": Vector3(0.7117, 0.0317, 0), "palm": Vector3(-0.0136, -0.0306, 0.0000), "price": 7500, "snd": "g_sniper", "mass": 5.4, "bolt": 0.055, "bolt_at": Vector3(0.040, 0.006, 0.036), "bolt_len": 0.014, "eject": Vector3(0.110, 0.036, 0.012), "holster": "back", "zone": 0.10, "case": "case7", "pen": true, "fall": [1.0, 1000.0, 1.0, 1.0], "info": "One shot, one bolt pull. Working 8x scope.", "fore": Vector3(0.240, -0.004, 0), "run": Vector2(0.175, 0.320), "zoom": {"at": Vector3(-0.0050, 0.0755, 0), "r": 0.0125, "fov": 4.6}},
 	"Lmg": {"label": "M249 Machine Gun", "anim": "long", "auto": true, "rate": 0.074, "dmg": 35.0, "mag": 100, "spread": 0.010, "kick": 0.80, "muzzle": Vector3(0.5392, 0.0390, 0), "palm": Vector3(-0.0054, -0.0295, 0.0000), "price": 9000, "snd": "g_lmg", "mass": 6.8, "bolt": 0.070, "bolt_at": Vector3(0.060, 0.040, 0.022), "bolt_len": 0.024, "eject": Vector3(0.110, 0.020, 0.030), "holster": "back", "zone": 0.10, "case": "case7", "pen": true, "info": "A hundred rounds in the box. Lean into it.", "fore": Vector3(0.250, -0.018, 0), "run": Vector2(0.200, 0.300), "sight": Vector3(0.045, 0.0655, 0), "under": Vector3(0.240, -0.0200, 0)},
 	"Auto12": {"label": "Auto Shotgun", "anim": "long", "auto": false, "rate": 0.20, "dmg": 15.5, "pellets": 9, "mag": 7, "spread": 0.036, "kick": 2.3, "muzzle": Vector3(0.5624, 0.0290, 0), "palm": Vector3(-0.0124, -0.0404, 0.0000), "price": 4800, "snd": "g_auto", "mass": 3.7, "bolt": 0.065, "bolt_at": Vector3(0.170, 0.030, 0.026), "bolt_len": 0.022, "eject": Vector3(0.140, 0.032, 0.016), "holster": "back", "zone": 0.12, "case": "shell", "fall": [1.25, 28.0, 0.2, 1.1], "info": "No pumping. Seven shells as fast as you can pull.", "fore": Vector3(0.290, -0.010, 0), "run": Vector2(0.240, 0.370), "sight": Vector3(0.115, 0.0515, 0), "light": Vector3(0.470, -0.0050, 0)},
+	"Usp": {"label": "USP .45", "anim": "pistol", "auto": false, "rate": 0.11, "dmg": 46.0, "mag": 12, "spread": 0.0035, "kick": 1.25, "muzzle": Vector3(0.118, 0.0275, 0), "palm": Vector3(-0.0345, -0.0309, 0.0000), "price": 1100, "snd": "g_ppq", "mass": 1.05, "info": "Soft-shooting .45. Twelve rounds.", "pitch": 0.88, "bolt": 0.034, "bolt_at": Vector3(-0.035, 0.024, 0), "bolt_len": 0.026, "eject": Vector3(0.03, 0.034, 0.009), "holster": "hip", "zone": 0.1, "grip_mag": true, "sight": Vector3(-0.03, 0.0425, 0), "sight_k": 0.62, "tip": "SuppP", "light": Vector3(0.085, -0.002, 0)},
+	"Beretta": {"label": "Beretta M9", "anim": "pistol", "auto": false, "rate": 0.09, "dmg": 37.0, "mag": 17, "spread": 0.004, "kick": 0.95, "muzzle": Vector3(0.149, 0.0275, 0), "palm": Vector3(-0.0255, -0.0247, 0.0000), "price": 800, "snd": "g_ppq", "mass": 1.0, "info": "Seventeen rounds and an easy trigger.", "pitch": 1.05, "bolt": 0.036, "bolt_at": Vector3(-0.018, 0.026, 0), "bolt_len": 0.024, "eject": Vector3(0.035, 0.036, 0.009), "holster": "hip", "zone": 0.1, "grip_mag": true, "tip": "SuppP"},
+	"Makarov": {"label": "Makarov", "anim": "pistol", "auto": false, "rate": 0.1, "dmg": 34.0, "mag": 8, "spread": 0.005, "kick": 0.9, "muzzle": Vector3(0.1, 0.0245, 0), "palm": Vector3(-0.0360, -0.0278, 0.0000), "price": 500, "snd": "g_ppq", "mass": 0.75, "info": "Small, cheap and it always works.", "pitch": 1.14, "bolt": 0.028, "bolt_at": Vector3(-0.038, 0.022, 0), "bolt_len": 0.022, "eject": Vector3(0.025, 0.03, 0.008), "holster": "hip", "zone": 0.1, "grip_mag": true, "tip": "SuppP"},
+	"Luger": {"label": "Luger P08", "anim": "pistol", "auto": false, "rate": 0.11, "dmg": 38.0, "mag": 8, "spread": 0.0025, "kick": 0.9, "muzzle": Vector3(0.134, 0.0192, 0), "palm": Vector3(-0.0330, -0.0295, 0.0000), "price": 2400, "snd": "g_colt", "mass": 0.9, "info": "A hundred years old and still a tack driver.", "pitch": 1.16, "bolt": 0.026, "bolt_at": Vector3(-0.038, 0.026, 0), "bolt_len": 0.024, "eject": Vector3(0.01, 0.032, 0.006), "holster": "hip", "zone": 0.1, "grip_mag": true},
+	"Python": {"label": "Python .357", "anim": "revolver", "auto": false, "rate": 0.22, "dmg": 98.0, "mag": 6, "spread": 0.002, "kick": 2.3, "muzzle": Vector3(0.209, 0.0285, 0), "palm": Vector3(-0.0419, -0.0264, 0.0000), "price": 3400, "snd": "g_revolver", "mass": 1.5, "info": "Eight inches of blued steel. Hits like a truck.", "pitch": 0.92, "holster": "hip", "zone": 0.1, "pen": true},
+	"Uzi": {"label": "Uzi", "anim": "long", "auto": true, "rate": 0.098, "dmg": 26.0, "mag": 32, "spread": 0.01, "kick": 0.6, "muzzle": Vector3(0.262, 0.0248, 0), "palm": Vector3(-0.0174, -0.0417, 0.0000), "price": 1700, "snd": "g_smg", "mass": 2.3, "info": "Heavy little thing, so it hardly jumps.", "pitch": 0.9, "bolt": 0.05, "bolt_at": Vector3(0.115, 0.066, 0), "bolt_len": 0.018, "eject": Vector3(0.06, 0.03, 0.026), "holster": "back", "zone": 0.1, "fall": [1.15, 60.0, 0.45, 1.0], "grip_mag": true, "sight": Vector3(0.045, 0.058, 0), "tip": "Supp", "fore": Vector3(0.15, 0.018, 0), "run": Vector2(0.115, 0.2)},
+	"Mac10": {"label": "MAC-10", "anim": "pistol", "auto": true, "rate": 0.052, "dmg": 23.0, "mag": 32, "spread": 0.017, "kick": 0.75, "muzzle": Vector3(0.173, 0.03, 0), "palm": Vector3(-0.0207, -0.0382, 0.0000), "price": 1600, "snd": "g_tec", "mass": 1.7, "info": "Empties itself in under two seconds. Hold on.", "pitch": 0.94, "bolt": 0.04, "bolt_at": Vector3(0.076, 0.066, 0), "bolt_len": 0.018, "eject": Vector3(0.04, 0.045, 0.026), "holster": "hip", "zone": 0.1, "fall": [1.15, 60.0, 0.45, 1.0], "grip_mag": true, "tip": "Supp"},
+	"P90": {"label": "P90", "anim": "long", "auto": true, "rate": 0.066, "dmg": 24.0, "mag": 50, "spread": 0.006, "kick": 0.42, "muzzle": Vector3(0.159, 0.0166, 0), "palm": Vector3(-0.0236, -0.0247, 0.0000), "price": 4600, "snd": "g_vector", "mass": 2.6, "info": "Fifty rounds lying on top. Lift it out, press the new one down.", "pitch": 1.1, "bolt": 0.04, "bolt_at": Vector3(0.119, 0.016, -0.024), "bolt_len": 0.018, "eject": Vector3(-0.04, -0.022, 0.012), "holster": "back", "zone": 0.1, "pen": true, "fall": [1.1, 80.0, 0.5, 1.0], "sight": Vector3(0.06, 0.101, 0), "tip": "Supp", "fore": Vector3(0.135, -0.032, 0), "run": Vector2(0.128, 0.142)},
+	"Ump": {"label": "UMP .45", "anim": "long", "auto": true, "rate": 0.1, "dmg": 34.0, "mag": 25, "spread": 0.006, "kick": 0.72, "muzzle": Vector3(0.333, 0.0428, 0), "palm": Vector3(-0.0192, -0.0237, 0.0000), "price": 2600, "snd": "g_smg", "mass": 2.4, "info": "Slow, heavy .45 rounds.", "pitch": 0.8, "bolt": 0.05, "bolt_at": Vector3(0.261, 0.077, -0.024), "bolt_len": 0.016, "eject": Vector3(0.13, 0.05, 0.018), "holster": "back", "zone": 0.1, "fall": [1.15, 60.0, 0.45, 1.0], "sight": Vector3(0.07, 0.091, 0), "tip": "Supp", "light": Vector3(0.29, 0.018, 0), "under": Vector3(0.24, 0.02, 0), "fore": Vector3(0.24, 0.04, 0), "run": Vector2(0.2, 0.29)},
+	"Mp7": {"label": "MP7", "anim": "long", "auto": true, "rate": 0.063, "dmg": 23.0, "mag": 40, "spread": 0.006, "kick": 0.4, "muzzle": Vector3(0.234, 0.0135, 0), "palm": Vector3(-0.0114, -0.0353, 0.0000), "price": 3900, "snd": "g_vector", "mass": 2.1, "info": "Tiny, quick and goes through vests.", "pitch": 1.2, "bolt": 0.045, "bolt_at": Vector3(-0.1, 0.047, 0), "bolt_len": 0.018, "eject": Vector3(0.05, 0.03, 0.016), "holster": "back", "zone": 0.1, "pen": true, "fall": [1.1, 70.0, 0.45, 1.0], "grip_mag": true, "sight": Vector3(0.05, 0.06, 0), "tip": "Supp", "light": Vector3(0.18, -0.008, 0), "under": Vector3(0.14, -0.013, 0), "fore": Vector3(0.15, 0.007, 0), "run": Vector2(0.115, 0.19)},
+	"Hk416": {"label": "HK416", "anim": "long", "auto": true, "rate": 0.07, "dmg": 38.0, "mag": 30, "spread": 0.0035, "kick": 0.88, "muzzle": Vector3(0.471, 0.0353, 0), "palm": Vector3(-0.0144, -0.0319, 0.0000), "price": 5400, "snd": "g_ar", "mass": 3.5, "info": "What the special units carry.", "pitch": 0.94, "bolt": 0.055, "bolt_at": Vector3(-0.02, 0.058, 0), "bolt_len": 0.018, "eject": Vector3(0.09, 0.038, 0.016), "holster": "back", "zone": 0.1, "case": "case7", "pen": true, "sight": Vector3(0.06, 0.065, 0), "tip": "Supp", "light": Vector3(0.31, 0.006, 0), "under": Vector3(0.25, 0.006, 0), "fore": Vector3(0.26, 0.026, 0), "run": Vector2(0.18, 0.32)},
+	"Aks74u": {"label": "AKS-74U", "anim": "long", "auto": true, "rate": 0.082, "dmg": 33.0, "mag": 30, "spread": 0.009, "kick": 0.95, "muzzle": Vector3(0.458, 0.0278, 0), "palm": Vector3(-0.0218, -0.0327, 0.0000), "price": 3000, "snd": "g_ak", "mass": 2.9, "info": "Short barrel, big fireball.", "pitch": 1.12, "bolt": 0.06, "bolt_at": Vector3(0.135, 0.048, 0.028), "bolt_len": 0.018, "eject": Vector3(0.13, 0.05, 0.016), "holster": "back", "zone": 0.1, "case": "case7", "pen": true, "sight": Vector3(0.045, 0.072, 0), "tip": "Supp", "under": Vector3(0.26, 0.002, 0), "fore": Vector3(0.27, 0.021, 0), "run": Vector2(0.21, 0.33)},
+	"Ak47": {"label": "AK-47", "anim": "long", "auto": true, "rate": 0.1, "dmg": 45.0, "mag": 30, "spread": 0.007, "kick": 1.15, "muzzle": Vector3(0.535, 0.0237, 0), "palm": Vector3(-0.0070, -0.0416, 0.0000), "price": 3800, "snd": "g_ak", "mass": 3.9, "info": "Wood, steel and a lot of noise.", "pitch": 0.93, "bolt": 0.06, "bolt_at": Vector3(0.095, 0.048, 0.022), "bolt_len": 0.018, "eject": Vector3(0.11, 0.046, 0.016), "holster": "back", "zone": 0.1, "case": "case7", "pen": true, "sight": Vector3(0.03, 0.06, 0), "tip": "Supp", "under": Vector3(0.25, -0.003, 0), "fore": Vector3(0.26, 0.017, 0), "run": Vector2(0.19, 0.32)},
+	"GoldAk": {"label": "Golden AK", "anim": "long", "auto": true, "rate": 0.096, "dmg": 48.0, "mag": 30, "spread": 0.006, "kick": 1.1, "muzzle": Vector3(0.535, 0.0237, 0), "palm": Vector3(0, -0.03, 0), "price": 20000, "snd": "g_ak", "mass": 4.2, "info": "For people with more money than sense.", "pitch": 0.96, "bolt": 0.06, "bolt_at": Vector3(0.095, 0.048, 0.022), "bolt_len": 0.018, "eject": Vector3(0.11, 0.046, 0.016), "holster": "back", "zone": 0.1, "case": "case7", "pen": true, "sight": Vector3(0.03, 0.06, 0), "tip": "Supp", "under": Vector3(0.25, -0.003, 0), "fore": Vector3(0.26, 0.017, 0), "run": Vector2(0.19, 0.32)},
+	"Aug": {"label": "AUG", "anim": "long", "auto": true, "rate": 0.085, "dmg": 37.0, "mag": 30, "spread": 0.003, "kick": 0.72, "muzzle": Vector3(0.355, 0.0352, 0), "palm": Vector3(-0.0353, -0.0305, 0.0000), "price": 5000, "snd": "g_ar", "mass": 3.4, "info": "The magazine sits behind your hand. Short and very steady.", "pitch": 1.06, "bolt": 0.05, "bolt_at": Vector3(0.131, 0.046, -0.036), "bolt_len": 0.018, "eject": Vector3(-0.08, 0.03, 0.026), "holster": "back", "zone": 0.1, "case": "case7", "pen": true, "sight": Vector3(0.06, 0.077, 0), "tip": "Supp", "fore": Vector3(0.185, -0.055, 0), "run": Vector2(0.18, 0.19)},
+	"G36": {"label": "G36K", "anim": "long", "auto": true, "rate": 0.08, "dmg": 36.0, "mag": 30, "spread": 0.0035, "kick": 0.78, "muzzle": Vector3(0.489, 0.002, 0), "palm": Vector3(-0.0139, -0.0316, 0.0000), "price": 4700, "snd": "g_ar", "mass": 3.3, "info": "Smooth German rifle with a carry handle.", "pitch": 1.0, "bolt": 0.055, "bolt_at": Vector3(0.19, 0.054, 0), "bolt_len": 0.018, "eject": Vector3(0.1, 0.03, 0.016), "holster": "back", "zone": 0.1, "case": "case7", "pen": true, "sight": Vector3(0.04, 0.104, 0), "tip": "Supp", "under": Vector3(0.27, -0.007, 0), "fore": Vector3(0.25, 0.013, 0), "run": Vector2(0.2, 0.34)},
+	"Lr300": {"label": "LR-300", "anim": "long", "auto": true, "rate": 0.075, "dmg": 35.0, "mag": 30, "spread": 0.004, "kick": 0.8, "muzzle": Vector3(0.45, 0.0415, 0), "palm": Vector3(-0.0076, -0.0361, 0.0000), "price": 4400, "snd": "g_ar", "mass": 3.2, "info": "Light carbine with a folding stock.", "pitch": 1.1, "bolt": 0.055, "bolt_at": Vector3(0.015, 0.041, 0.022), "bolt_len": 0.018, "eject": Vector3(0.09, 0.042, 0.016), "holster": "back", "zone": 0.1, "case": "case7", "pen": true, "sight": Vector3(0.08, 0.073, 0), "tip": "Supp", "light": Vector3(0.3, 0.018, 0), "under": Vector3(0.24, 0.017, 0), "fore": Vector3(0.24, 0.038, 0), "run": Vector2(0.175, 0.31)},
+	"Svd": {"label": "SVD Dragunov", "anim": "long", "auto": false, "rate": 0.16, "dmg": 90.0, "mag": 10, "spread": 0.0012, "kick": 1.7, "muzzle": Vector3(0.815, 0.0325, 0), "palm": Vector3(-0.0444, -0.0267, 0.0000), "price": 6800, "snd": "g_dmr", "mass": 4.3, "info": "Semi-auto sniper. Look through the scope.", "pitch": 0.9, "bolt": 0.06, "bolt_at": Vector3(0.15, 0.042, 0.028), "bolt_len": 0.018, "eject": Vector3(0.16, 0.046, 0.014), "holster": "back", "zone": 0.1, "case": "case7", "pen": true, "fall": [1.05, 600.0, 0.9, 1.0], "tip": "Supp", "fore": Vector3(0.3, 0.03, 0), "run": Vector2(0.24, 0.42), "zoom": {"at": Vector3(-0.066, 0.0877, 0), "r": 0.015, "fov": 7.5}},
+	"Pkm": {"label": "PKM", "anim": "long", "auto": true, "rate": 0.086, "dmg": 44.0, "mag": 100, "spread": 0.009, "kick": 1.0, "muzzle": Vector3(0.757, 0.0473, 0), "palm": Vector3(-0.0218, -0.0370, 0.0000), "price": 9800, "snd": "g_lmg", "mass": 7.6, "info": "Belt-fed and mean. The box hangs underneath.", "pitch": 0.86, "bolt": 0.07, "bolt_at": Vector3(0.11, 0.03, 0.03), "bolt_len": 0.024, "eject": Vector3(0.16, 0.02, -0.03), "holster": "back", "zone": 0.1, "case": "case7", "pen": true, "noext": true, "under": Vector3(0.32, 0.01, 0), "fore": Vector3(0.32, 0.03, 0), "run": Vector2(0.27, 0.39)},
+	"Awp": {"label": "AWP Magnum", "anim": "long", "auto": false, "rate": 0.3, "dmg": 240.0, "mag": 5, "spread": 0.0002, "kick": 3.6, "muzzle": Vector3(0.829, 0.039, 0), "palm": Vector3(-0.0122, -0.0345, 0.0000), "price": 9500, "snd": "g_sniper", "mass": 6.4, "info": "Drops anything it touches. 10x scope.", "pitch": 0.86, "manual": true, "bolt": 0.06, "bolt_at": Vector3(0.055, 0.026, 0.046), "bolt_len": 0.014, "bore": 0.036, "eject": Vector3(0.11, 0.046, 0.012), "holster": "back", "zone": 0.1, "case": "case7", "pen": true, "fall": [1.0, 1500.0, 1.0, 1.0], "noext": true, "fore": Vector3(0.26, 0.018, 0), "run": Vector2(0.18, 0.34), "zoom": {"at": Vector3(-0.016, 0.0846, 0), "r": 0.0165, "fov": 3.8}},
+	"Kar98": {"label": "Kar98k", "anim": "long", "auto": false, "rate": 0.3, "dmg": 140.0, "mag": 5, "spread": 0.001, "kick": 2.6, "muzzle": Vector3(0.732, 0.0497, 0), "palm": Vector3(-0.0554, -0.0032, 0.0000), "price": 3300, "snd": "g_sniper", "mass": 4.0, "info": "Iron sights and one round at a time. Push a clip in from the top.", "pitch": 1.1, "manual": true, "feed": "clip", "bolt": 0.055, "bolt_at": Vector3(0.035, 0.03, 0.03), "bolt_len": 0.014, "bore": 0.04, "eject": Vector3(0.12, 0.052, 0.012), "holster": "back", "zone": 0.1, "case": "case7", "pen": true, "fall": [1.0, 800.0, 1.0, 1.0], "noext": true, "fore": Vector3(0.26, 0.029, 0), "run": Vector2(0.19, 0.38)},
+	"Winchester": {"label": "Winchester 1873", "anim": "long", "auto": false, "rate": 0.42, "dmg": 80.0, "mag": 12, "spread": 0.0025, "kick": 1.7, "muzzle": Vector3(0.641, 0.036, 0), "palm": Vector3(-0.0627, -0.0089, 0.0000), "price": 3600, "snd": "g_dmr", "mass": 3.8, "info": "Lever gun. It works the lever for you after each shot.", "pitch": 1.08, "lever": true, "manual": true, "feed": "round", "bolt": 0.05, "eject": Vector3(0.07, 0.062, 0), "holster": "back", "zone": 0.1, "case": "case7", "pen": true, "fall": [1.0, 300.0, 0.7, 1.0], "noext": true, "fore": Vector3(0.28, 0.031, 0), "run": Vector2(0.19, 0.39)},
+	"M82": {"label": "Barrett .50", "anim": "long", "auto": false, "rate": 0.34, "dmg": 300.0, "mag": 10, "spread": 0.0004, "kick": 4.2, "muzzle": Vector3(0.93, 0.0525, 0), "palm": Vector3(-0.0103, -0.0343, 0.0000), "price": 14000, "snd": "g_sniper", "mass": 7.6, "info": "Fifty cal. Goes through cars, walls and everybody behind them.", "pitch": 0.72, "bolt": 0.07, "bolt_at": Vector3(0.17, 0.055, 0.036), "bolt_len": 0.018, "eject": Vector3(0.14, 0.055, 0.02), "holster": "back", "zone": 0.1, "case": "case7", "pen": true, "fall": [1.0, 2500.0, 1.0, 1.0], "noext": true, "fore": Vector3(0.27, 0.044, 0), "run": Vector2(0.2, 0.38), "zoom": {"at": Vector3(-0.036, 0.1134, 0), "r": 0.0165, "fov": 3.4}},
+	"Spas": {"label": "SPAS-12", "anim": "long", "auto": false, "rate": 0.28, "dmg": 19.0, "mag": 8, "spread": 0.034, "kick": 2.7, "muzzle": Vector3(0.725, 0.0356, 0), "palm": Vector3(-0.0173, -0.0387, 0.0000), "price": 4200, "snd": "g_pump", "mass": 4.0, "info": "Big ugly pump gun. Eight shells.", "pitch": 0.92, "pellets": 9, "bolt": 0.08, "eject": Vector3(0.13, 0.045, 0.016), "holster": "back", "zone": 0.12, "case": "shell", "fall": [1.25, 30.0, 0.2, 1.1], "fore": Vector3(0.42, 0.007, 0), "run": Vector2(0.345, 0.52)},
+	"Coach": {"label": "Double Barrel", "anim": "long", "auto": false, "rate": 0.16, "dmg": 21.0, "mag": 2, "spread": 0.036, "kick": 3.1, "muzzle": Vector3(0.638, 0.0428, 0), "palm": Vector3(-0.0677, 0.0014, 0.0000), "price": 2800, "snd": "g_sawn", "mass": 3.2, "info": "Full-length side-by-side. Break it open to load.", "pitch": 0.92, "pellets": 10, "holster": "back", "zone": 0.12, "case": "shell", "fall": [1.25, 34.0, 0.2, 1.1], "fore": Vector3(0.24, 0.035, 0), "run": Vector2(0.15, 0.32)},
+	"Aa12": {"label": "AA-12", "anim": "long", "auto": true, "rate": 0.2, "dmg": 15.0, "mag": 8, "spread": 0.04, "kick": 1.5, "muzzle": Vector3(0.535, 0.0528, 0), "palm": Vector3(-0.0122, -0.0352, 0.0000), "price": 8800, "snd": "g_auto", "mass": 4.7, "info": "A full-auto shotgun. Yes, really.", "pitch": 0.9, "pellets": 9, "bolt": 0.06, "bolt_at": Vector3(0.22, 0.12, 0), "bolt_len": 0.022, "eject": Vector3(0.13, 0.06, 0.024), "holster": "back", "zone": 0.12, "case": "shell", "fall": [1.25, 28.0, 0.2, 1.1], "noext": true, "fore": Vector3(0.27, 0.044, 0), "run": Vector2(0.18, 0.4)},
+	"Minigun": {"label": "M134 Minigun", "anim": "long", "auto": true, "rate": 0.026, "dmg": 30.0, "mag": 300, "spread": 0.014, "kick": 0.42, "muzzle": Vector3(0.73, -0.116, 0), "palm": Vector3(-0.0176, -0.0325, 0.0000), "price": 30000, "snd": "g_mini", "mass": 7.9, "info": "Hold the trigger, wait for the barrels, then hold on.", "feed": "belt", "spin": true, "selfload": true, "bolt": 0.01, "eject": Vector3(0.12, -0.13, 0.08), "holster": "back", "zone": 0.1, "case": "case7", "pen": true, "noext": true, "fore": Vector3(0.275, -0.028, 0), "run": Vector2(0.27, 0.28)},
+	"Gl06": {"label": "GL-06 Launcher", "anim": "long", "auto": false, "rate": 0.5, "dmg": 0.0, "mag": 1, "spread": 0.002, "kick": 2.4, "muzzle": Vector3(0.289, 0.056, 0), "palm": Vector3(-0.0072, -0.0338, 0.0000), "price": 7800, "snd": "g_gl", "mass": 2.8, "info": "Throws a 40 mm grenade. Break it open to load.", "launch": "g40", "feed": "g40", "holster": "back", "zone": 0.12, "fore": Vector3(0.185, -0.085, 0), "run": Vector2(0.18, 0.19)},
+	"Rpg": {"label": "RPG-7", "anim": "long", "auto": false, "rate": 0.6, "dmg": 0.0, "mag": 1, "spread": 0.002, "kick": 2.0, "muzzle": Vector3(0.166, 0.0156, 0), "palm": Vector3(-0.0300, -0.0364, 0.0000), "price": 12000, "snd": "g_rpg", "mass": 6.0, "info": "One rocket. Do not stand behind it, or in front of it.", "launch": "rocket", "holster": "back", "zone": 0.12, "fore": Vector3(-0.135, -0.06, 0), "run": Vector2(-0.14, -0.13)},
 }
 # things that bolt on: slot -> [id, name, price]
 const FIT := {
@@ -41,11 +70,11 @@ static func can_fit(g: String, slot: String, v: String) -> bool:
 		"sight", "tip", "under", "light":
 			return D.has(slot) and not (v == "Acog" and D.sight.x < 0.04)
 		"mag":
-			return D.has("eject") and not shells(g) and not g in ["Sniper", "Lmg", "Taser"]
+			return D.has("eject") and not loose(g) and not D.has("noext") and not g in ["Sniper", "Lmg", "Taser"]
 		"trig":
-			return g in ["Handgun", "Colt", "Eagle"]
+			return g in ["Handgun", "Colt", "Eagle", "Usp", "Beretta", "Makarov", "Luger"]
 		"ammo":
-			return g != "Taser" and (v != "fire" or shells(g)) and (not shells(g) or v != "hp")
+			return g != "Taser" and not D.has("launch") and (v != "fire" or shells(g)) and (not shells(g) or v != "hp")
 	return g != "Taser"
 # a gun's numbers with everything that is bolted on it
 static func tuned(g: String, f: Dictionary) -> Dictionary:
@@ -75,12 +104,29 @@ static func tuned(g: String, f: Dictionary) -> Dictionary:
 			D.dmg *= 0.7
 	return D
 # paint: name, colour, second colour (camo) or null
-const PAINT := [["Factory", null, null], ["Black", Color(0.018, 0.018, 0.020), null], ["Desert tan", Color(0.33, 0.235, 0.135), null], ["Olive", Color(0.095, 0.115, 0.055), null], ["Wolf grey", Color(0.20, 0.21, 0.22), null], ["Arctic", Color(0.62, 0.64, 0.66), null], ["Police blue", Color(0.025, 0.07, 0.24), null], ["Crimson", Color(0.30, 0.012, 0.015), null], ["Gold", Color(0.62, 0.38, 0.07), null], ["Woodland", Color(0.085, 0.10, 0.045), Color(0.035, 0.028, 0.018)], ["Desert camo", Color(0.36, 0.27, 0.165), Color(0.17, 0.105, 0.055)], ["Urban camo", Color(0.28, 0.29, 0.30), Color(0.035, 0.037, 0.042)], ["Snow camo", Color(0.62, 0.65, 0.68), Color(0.20, 0.22, 0.24)], ["Viper", Color(0.03, 0.24, 0.06), Color(0.012, 0.02, 0.012)]]
+const PAINT := [["Factory", null, null], ["Black", Color(0.018, 0.018, 0.020), null], ["Desert tan", Color(0.33, 0.235, 0.135), null], ["Olive", Color(0.095, 0.115, 0.055), null], ["Wolf grey", Color(0.20, 0.21, 0.22), null], ["Arctic", Color(0.62, 0.64, 0.66), null], ["Police blue", Color(0.025, 0.07, 0.24), null], ["Crimson", Color(0.30, 0.012, 0.015), null], ["Gold", Color(0.62, 0.38, 0.07), null], ["Woodland", Color(0.085, 0.10, 0.045), Color(0.035, 0.028, 0.018)], ["Desert camo", Color(0.36, 0.27, 0.165), Color(0.17, 0.105, 0.055)], ["Urban camo", Color(0.28, 0.29, 0.30), Color(0.035, 0.037, 0.042)], ["Snow camo", Color(0.62, 0.65, 0.68), Color(0.20, 0.22, 0.24)], ["Viper", Color(0.03, 0.24, 0.06), Color(0.012, 0.02, 0.012)], ["Tiger", Color(0.62, 0.24, 0.02), Color(0.012, 0.010, 0.009), 2], ["Zebra", Color(0.66, 0.66, 0.64), Color(0.012, 0.012, 0.013), 2], ["Digital woods", Color(0.12, 0.15, 0.06), Color(0.030, 0.032, 0.018), 3], ["Digital city", Color(0.30, 0.31, 0.33), Color(0.040, 0.044, 0.055), 3], ["Carbon", Color(0.055, 0.057, 0.062), Color(0.012, 0.012, 0.014), 4], ["Honeycomb", Color(0.70, 0.42, 0.04), Color(0.030, 0.018, 0.006), 5], ["Blood splatter", Color(0.58, 0.58, 0.55), Color(0.24, 0.004, 0.006), 6], ["Galaxy", Color(0.16, 0.03, 0.34), Color(0.03, 0.22, 0.42), 7], ["Rose gold", Color(0.66, 0.30, 0.20), null], ["Chrome", Color(0.72, 0.74, 0.76), null], ["Hot pink", Color(0.72, 0.05, 0.28), null], ["Royal purple", Color(0.14, 0.02, 0.30), null]]
 static func shells(g: String) -> bool:
 	return GUNS.get(g, {}).get("case", "") == "shell"
+# loaded round by round, not with a magazine
+static func loose(g: String) -> bool:
+	var m: Dictionary = G.models.guns.meta.get(g, {})
+	return m.has("tube") or (m.has("hinge") and not wheel(g))
+# a gun with a cylinder
+static func wheel(g: String) -> bool:
+	return GUNS.get(g, {}).get("anim", "") == "revolver"
+# which shelf of the shop: pistols, submachine guns, rifles, snipers, shotguns, heavy
+static func sort_of(g: String) -> int:
+	var D: Dictionary = GUNS[g]
+	if D.has("launch") or D.get("mag", 0) >= 100:
+		return 5
+	if shells(g):
+		return 4
+	if g in ["Smg", "Vector", "Tec9", "Uzi", "Mac10", "P90", "Ump", "Mp7"]:
+		return 1
+	return 0 if D.holster == "hip" else 2 if D.auto else 3
 # spare magazines, shells or loaders a gun brings to the belt
 static func spares(g: String) -> int:
-	return {"Handgun": 5, "Taser": 3, "Revolver": 5, "Shotgun": 9, "Pump": 12, "Auto12": 14, "Sniper": 7, "Lmg": 2, "Eagle": 5}.get(g, 6)
+	return {"Handgun": 5, "Taser": 3, "Revolver": 5, "Shotgun": 9, "Pump": 12, "Auto12": 14, "Sniper": 7, "Lmg": 2, "Eagle": 5, "Pkm": 2, "Minigun": 1, "Rpg": 4, "Gl06": 8, "Coach": 10, "Spas": 12, "Winchester": 12, "Kar98": 7, "Awp": 7, "M82": 4, "Python": 5}.get(g, 6)
 static func scatter(g: String) -> bool:
 	return GUNS.get(g, {}).get("pellets", 1) > 1
 const MELEE := {
@@ -88,6 +134,8 @@ const MELEE := {
 	"Knife": {"label": "Combat Knife", "anim": "knife", "dmg": 44.0, "blade": true, "mass": 0.4, "tip": Vector3(-0.045, 0.17, 0), "base": Vector3(-0.045, 0.02, 0), "price": 500, "info": "Quiet. Nobody hears it."},
 	"Bat": {"label": "Baseball Bat", "anim": "bat", "dmg": 40.0, "mass": 1.4, "tip": Vector3(-0.042, 0.62, 0), "base": Vector3(-0.042, 0.15, 0), "price": 400, "info": "Slow, heavy swing."},
 	"Crowbar": {"label": "Crowbar", "anim": "bat", "dmg": 38.0, "mass": 1.8, "tip": Vector3(-0.08, 0.40, 0), "base": Vector3(-0.08, 0.08, 0), "price": 450, "info": "Swings hard."},
+	"Katana": {"label": "Katana", "anim": "bat", "dmg": 95.0, "blade": true, "mass": 1.1, "tip": Vector3(-0.075, 0.82, 0), "base": Vector3(-0.045, 0.14, 0), "price": 3500, "info": "One clean swing takes an arm off."},
+	"Kukri": {"label": "Kukri", "anim": "knife", "dmg": 62.0, "blade": true, "mass": 0.6, "tip": Vector3(0.035, 0.26, 0), "base": Vector3(-0.045, 0.04, 0), "price": 1200, "info": "Heavy curved blade. Chops."},
 }
 const KINDS := {
 	"thug": {"name": "Vipers thug", "gun": "Handgun", "hp": 90.0, "aim": 0.055, "brave": 0.35, "speed": 3.4, "cash": 60},
@@ -123,6 +171,25 @@ const KINDS := {
 	"detective": {"name": "Detective", "gun": "Colt", "hp": 200.0, "armor": 50.0, "aim": 0.045, "brave": 1.0, "speed": 4.1, "cash": 0, "cop": true},
 	"civ": {"name": "Hostage", "gun": "", "hp": 70.0, "aim": 0.0, "brave": 0.0, "speed": 3.4, "cash": 0},
 }
+# what each of them might turn up with
+const ARMS := {
+	"thug": ["Handgun", "Handgun", "Usp", "Beretta", "Makarov", "Luger", "Colt"],
+	"gunman": ["Smg", "Uzi", "Mac10", "Ump", "Mp7", "P90"],
+	"sprayer": ["Tec9", "Tec9", "Uzi", "Mac10"],
+	"rifleman": ["Ak", "Ak", "Ak47", "Aks74u", "Lr300"],
+	"shotgunner": ["Pump", "Pump", "Coach", "Spas", "Winchester"],
+	"heavy": ["Rifle", "Lr300", "Aa12", "G36"],
+	"slinger": ["Eagle", "Python", "Revolver"],
+	"suit": ["Colt", "Beretta", "Luger", "Usp"],
+	"operator": ["Vector", "P90", "Mp7"],
+	"elite": ["Scar", "Hk416", "Aug", "G36"],
+	"gunner": ["Lmg", "Pkm"],
+	"sniper": ["Sniper", "Sniper", "Kar98", "Awp", "Svd"],
+	"shield": ["Colt", "Usp", "Python"],
+	"torcher": ["Handgun", "Makarov", "Mac10"],
+	"kane": ["GoldAk"], "cole": ["Pkm"], "vale": ["Python"],
+	"swat": ["Rifle", "Hk416", "Ump"], "breacher": ["Pump", "Spas"], "medic": ["Smg", "Mp7"], "marksman": ["Dmr", "Svd"], "patrol": ["Handgun", "Beretta"], "detective": ["Colt", "Python"],
+}
 # who can play each part, and how likely they are to hide their face
 # officer: name, colour (null = as issued)
 const LOOK := {
@@ -131,29 +198,31 @@ const LOOK := {
 	"glove": ["Gloves", [["Tan and grey", null], ["Black", Color(0.012, 0.012, 0.013)], ["Olive", Color(0.055, 0.065, 0.035)], ["Desert", Color(0.26, 0.18, 0.10)], ["White", Color(0.45, 0.46, 0.47)], ["Red", Color(0.28, 0.014, 0.014)], ["Blue", Color(0.014, 0.05, 0.24)], ["Hi-vis", Color(0.42, 0.55, 0.02)]]],
 	"skin": ["Skin", [["Light", null], ["Fair", Color(1.12, 1.10, 1.08)], ["Tan", Color(0.74, 0.66, 0.58)], ["Brown", Color(0.46, 0.36, 0.29)], ["Dark", Color(0.24, 0.17, 0.13)]]],
 }
-const CARS := {"Police": "Police cruiser", "PoliceSUV": "Police SUV", "Swat": "Armoured truck", "Ambulance": "Ambulance", "SedanSilver": "Silver sedan", "SedanGreen": "Green sedan", "SedanBlack": "Black sedan", "Muscle": "Muscle car", "Coupe": "Drift coupe", "GWagon": "Black G-Wagon", "SedanRed": "Red pickup coupe", "Wagon": "Station wagon", "Pickup": "Off-road pickup", "Van": "Van"}
+const CARS := {"Police": "Police cruiser", "PoliceSUV": "Police SUV", "Swat": "Armoured truck", "Ambulance": "Ambulance", "SedanSilver": "Silver sedan", "SedanGreen": "Green sedan", "SedanBlack": "Black sedan", "Muscle": "Muscle car", "Coupe": "Drift coupe", "GWagon": "Black G-Wagon", "SedanRed": "Red pickup coupe", "Wagon": "Station wagon", "Pickup": "Off-road pickup", "Van": "Van", "Classic": "Classic cruiser", "Taxi": "Taxi", "Import": "Little import", "Luxury": "Luxury sedan", "Lowrider": "Hot rod", "Saloon": "Sports saloon", "Skyline": "Street racer", "Turbo": "Turbo coupe"}
+# fresh paint for a car: name, colour, roughness, metal
+const CARPAINT := [["", null], ["Black", Color(0.010, 0.011, 0.014)], ["White", Color(0.62, 0.63, 0.64)], ["Silver", Color(0.34, 0.35, 0.36)], ["Gunmetal", Color(0.055, 0.060, 0.070)], ["Red", Color(0.36, 0.010, 0.010)], ["Burgundy", Color(0.10, 0.006, 0.012)], ["Orange", Color(0.62, 0.14, 0.010)], ["Yellow", Color(0.66, 0.42, 0.015)], ["Lime", Color(0.26, 0.50, 0.020)], ["Forest green", Color(0.010, 0.070, 0.030)], ["Teal", Color(0.008, 0.10, 0.12)], ["Sky blue", Color(0.10, 0.28, 0.52)], ["Deep blue", Color(0.012, 0.040, 0.22)], ["Purple", Color(0.11, 0.015, 0.24)], ["Hot pink", Color(0.62, 0.035, 0.24)], ["Sand", Color(0.36, 0.28, 0.18)], ["Gold", Color(0.50, 0.31, 0.06)]]
 const CAST := {
-	"thug": ["Male_Adult_18", "Male_Adult_20", "Male_Adult_07", "Male_Adult_09", "Male_Adult_11", "Male_Adult_16", "Male_Adult_10", "Male_Adult_17", "Male_Adult_12", "Male_Adult_06"],
-	"runner": ["Male_Adult_10", "Male_Adult_17", "Male_Adult_18", "Male_Adult_04", "Male_Adult_06"],
-	"bruiser": ["Delivery_Male_01", "Male_Adult_05", "Male_Adult_11", "Male_Adult_12"],
-	"gunman": ["Male_Adult_07", "Male_Adult_09", "Male_Adult_20", "Male_Adult_18", "Male_Adult_12"],
-	"rifleman": ["Male_Adult_11", "Male_Adult_09", "Male_Adult_20", "Male_Adult_16"],
-	"shotgunner": ["Delivery_Male_01", "Male_Adult_05", "Male_Adult_07", "Male_Adult_17"],
-	"heavy": ["Military_Male_03", "Military_Male_05"],
+	"thug": ["Male_Adult_18", "Male_Adult_20", "Male_Adult_07", "Male_Adult_09", "Male_Adult_11", "Male_Adult_16", "Male_Adult_10", "Male_Adult_17", "Male_Adult_12", "Male_Adult_06", "Wood_Male_01", "Sports_Male_04", "Gardener_Male_01"],
+	"runner": ["Male_Adult_10", "Male_Adult_17", "Male_Adult_18", "Male_Adult_04", "Male_Adult_06", "Sports_Male_04", "Female_Adult_12"],
+	"bruiser": ["Delivery_Male_01", "Male_Adult_05", "Male_Adult_11", "Male_Adult_12", "Construction_Male_07", "Gardener_Male_01"],
+	"gunman": ["Male_Adult_07", "Male_Adult_09", "Male_Adult_20", "Male_Adult_18", "Male_Adult_12", "Business_Male_07", "Wood_Male_01"],
+	"rifleman": ["Male_Adult_11", "Male_Adult_09", "Male_Adult_20", "Male_Adult_16", "Military_Male_06", "Wood_Male_01"],
+	"shotgunner": ["Delivery_Male_01", "Male_Adult_05", "Male_Adult_07", "Male_Adult_17", "Gardener_Male_01", "Construction_Male_07"],
+	"heavy": ["Military_Male_03", "Military_Male_05", "N_Fsb"],
 	"drax": ["Business_Male_05"], "rook": ["Business_Male_03"], "kane": ["Business_Male_01"],
-	"sprayer": ["Male_Adult_18", "Male_Adult_10", "Male_Adult_17", "Male_Adult_01", "Male_Adult_06", "Male_Adult_04"],
-	"slinger": ["Male_Adult_03", "Male_Adult_08", "Male_Adult_12", "Male_Adult_16"],
-	"suit": ["Business_Male_02", "Business_Male_04", "Security_Male_01", "Security_Female_01"],
-	"operator": ["Security_Male_01", "Security_Female_01", "Military_Male_03"],
-	"elite": ["Military_Male_01", "Military_Male_04", "Military_Male_05"],
-	"gunner": ["Military_Male_04", "Military_Male_03"],
+	"sprayer": ["Male_Adult_18", "Male_Adult_10", "Male_Adult_17", "Male_Adult_01", "Male_Adult_06", "Male_Adult_04", "Female_Adult_12", "Female_Adult_04"],
+	"slinger": ["Male_Adult_03", "Male_Adult_08", "Male_Adult_12", "Male_Adult_16", "Female_Adult_04", "Business_Male_07"],
+	"suit": ["Business_Male_02", "Business_Male_04", "Security_Male_01", "Security_Female_01", "Business_Female_04"],
+	"operator": ["Security_Male_01", "Security_Female_01", "Military_Male_03", "N_Fsb"],
+	"elite": ["Military_Male_01", "Military_Male_04", "Military_Male_05", "N_Fsb", "Military_Male_06"],
+	"gunner": ["Military_Male_04", "Military_Male_03", "N_Fsb"],
 	"sniper": ["Military_Male_01", "Male_Adult_09", "Male_Adult_20"],
 	"shield": ["Construction_Male_01", "Male_Adult_05", "Male_Adult_11"],
-	"torcher": ["Construction_Male_04", "Delivery_Male_01", "Male_Adult_06", "Male_Adult_10"],
+	"torcher": ["Construction_Male_04", "Delivery_Male_01", "Male_Adult_06", "Male_Adult_10", "Fire_Male_03"],
 	"vale": ["Business_Male_04"], "cole": ["Construction_Male_01"], "marsh": ["Medical_Male_01"], "sterling": ["Business_Female_02"],
-	"civ": ["Female_Adult_01", "Female_Adult_03", "Female_Adult_05", "Female_Adult_07", "Female_Adult_08", "Female_Adult_09", "Business_Female_01", "Medical_Female_02", "Business_Male_06", "Male_Adult_02", "Male_Adult_13", "Male_Adult_14", "Female_Adult_02", "Female_Adult_14", "Male_Adult_08", "Male_Adult_03"],
-	"moss": ["Business_Male_05"], "breacher": ["Police_Female_01"], "medic": ["Police_Male_04"], "marksman": ["Police_Male_02"], "patrol": ["Police_Male_03", "Police_Male_01"], "detective": ["Police_Male_06", "Police_Male_07"],
-	"swat": ["Police_Male_02"], "cop": ["Police_Male_06", "Police_Male_07", "Police_Male_03", "Police_Male_04", "Police_Male_01"],
+	"civ": ["Female_Adult_01", "Female_Adult_03", "Female_Adult_05", "Female_Adult_07", "Female_Adult_08", "Female_Adult_09", "Business_Female_01", "Medical_Female_02", "Business_Male_06", "Male_Adult_02", "Male_Adult_13", "Male_Adult_14", "Female_Adult_02", "Female_Adult_14", "Male_Adult_08", "Male_Adult_03", "Female_Adult_13", "Female_Adult_17", "Business_Female_04", "Gardener_Male_01", "Business_Male_07"],
+	"moss": ["Business_Male_05"], "breacher": ["Police_Female_01", "N_Swat"], "medic": ["Medical_Female_03", "Police_Male_04"], "marksman": ["Police_Male_02"], "patrol": ["Police_Male_03", "Police_Male_01"], "detective": ["Police_Male_06", "Police_Male_07"],
+	"swat": ["N_Swat"], "cop": ["Police_Male_06", "Police_Male_07", "Police_Male_03", "Police_Male_04", "Police_Male_01"],
 }
 # who you would expect to meet there
 const LOCALS := {

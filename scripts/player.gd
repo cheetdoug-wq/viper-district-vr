@@ -29,6 +29,7 @@ var turned := false
 var jumped := false
 var sprint := false
 var step_d := 0.0
+var foot_ := 0
 var hurt_t := 0.0
 var regen := 0.0
 var overlay: MeshInstance3D
@@ -217,12 +218,12 @@ func take_from(s: Dictionary, h: Hand) -> bool:
 	if h.other.item is Gun:
 		g = h.other.item.id
 	if mags.get(g, 0) <= 0 and not endless:
-		G.game.toast("No %s left" % ("shells" if Data.shells(g) else "mags"))
+		G.game.toast("No %s left" % ({"shell": "shells", "clip": "clips", "round": "rounds", "g40": "grenades", "belt": "boxes"}[Data.GUNS[g].get("feed", "shell")] if Data.loose(g) else "rockets" if g == "Rpg" else "mags"))
 		G.play("dry", h.palm_goal().origin, 0.5)
 		return false
 	if not endless:
 		mags[g] -= 1
-	var k := "shell" if Data.shells(g) else "loader" if g == "Revolver" else "mag"
+	var k := "shell" if Data.loose(g) else "loader" if Data.wheel(g) else "mag"
 	var it := Item.make(k, g)
 	if k == "mag":
 		var T := Data.tuned(g, G.save.fit.get(g, {}))
@@ -234,7 +235,7 @@ func take_from(s: Dictionary, h: Hand) -> bool:
 	it.life = 45.0
 	G.world.add_child(it)
 	var gb := Basis(Vector3(0, 0, -1), Vector3.UP, Vector3.RIGHT)
-	var xf: Transform3D = it.offer(h.palm_goal(), h)[2] if k == "mag" or h.mag_palm("Ammo:" + k) != Vector3.INF else Transform3D(gb.inverse(), Vector3.ZERO)
+	var xf: Transform3D = it.offer(h.palm_goal(), h)[2] if k == "mag" or h.mag_palm(it.ammo_mesh()) != Vector3.INF else Transform3D(gb.inverse(), Vector3.ZERO)
 	it.global_transform = h.palm_goal() * xf.affine_inverse()
 	h.take(it, "free", xf)
 	G.play("holster", h.palm_goal().origin, 0.5, 1.3)
@@ -259,9 +260,9 @@ func try_holster(it: Item, h: Hand) -> void:
 		var ok := false
 		match s.t:
 			"hip":
-				ok = (it is Gun and it.D.holster == "hip") or (it.kind == "melee" and it.id in ["Baton", "Knife"]) or it.kind == "nade"
+				ok = (it is Gun and it.D.holster == "hip") or (it.kind == "melee" and it.id in ["Baton", "Knife", "Kukri"]) or it.kind == "nade"
 			"back":
-				ok = (it is Gun and it.D.mass > 2.0) or (it.kind == "melee" and it.id not in ["Knife"])
+				ok = (it is Gun and it.D.mass > 2.0) or (it.kind == "melee" and it.id not in ["Knife", "Kukri"])
 			"chest":
 				ok = it.kind == "nade" or (it.kind == "pickup" and it.mass < 1.5 and it.half.length() < 0.16) or it.id == "Knife"
 		if ok:
@@ -484,6 +485,8 @@ func walk(dt: float) -> void:
 		if step_d > (1.05 if sprint else 0.8):
 			step_d = 0
 			G.play("step", global_position, 0.5 if sprint else 0.28, 1.0, 2.5)
+			foot_ = 1 - foot_
+			G.fx.step(1, feet(), cam.global_rotation.y + PI, foot_)
 			if sprint:
 				G.world.noise(global_position, 9)
 	if global_position.y < -15.0:

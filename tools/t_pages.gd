@@ -5,7 +5,7 @@ func _ready() -> void:
 	var m: Menu = game.menu
 	m.root.get_parent()
 	G.save.look = {"head": "H_Nvg", "face": "F_Oni"}
-	for k in ([["missions", "", 13], ["missions", "", 25], ["armoury", "Rifle/sight", 0], ["armoury", "Rifle/tip", 0], ["armoury", "Pump/ammo", 0], ["armoury", "Handgun/charm", 0], ["armoury", "officer/face", 0], ["armoury", "officer/head", 0], ["armoury", "officer/ride", 0], ["armoury", "officer/vt", 0], ["armoury", "Ak/paint", 0], ["sandbox", "Cars", 0], ["sandbox", "People", 0]] if OS.get_environment("NEW") else [["missions", "", 99], ["missions", "", 18], ["settings", "Gameplay", 0], ["settings", "Updates", 0], ["settings", "Credits", 0], ["armoury", "", 0], ["settings", "Graphics", 0], ["settings", "Hands", 0], ["armoury", "", 1], ["armoury", "", 2], ["sandbox", "", 0], ["sandbox", "People", 0], ["sandbox", "Maps", 0]]):
+	for k in ([["armoury", "", 0], ["armoury", "", 1], ["armoury", "", 2], ["armoury", "", 5], ["armoury", "officer/vt", 0], ["armoury", "officer/tape", 0], ["armoury", "officer/sleeve", 0], ["armoury", "officer/ridec", 0], ["armoury", "officer/ride", 0], ["armoury", "Ak47/paint", 0], ["settings", "Gameplay", 0], ["settings", "Credits", 0], ["sandbox", "Cars", 0]] if OS.get_environment("NEW") else [["missions", "", 99], ["missions", "", 18], ["settings", "Gameplay", 0], ["settings", "Updates", 0], ["settings", "Credits", 0], ["armoury", "", 0], ["settings", "Graphics", 0], ["settings", "Hands", 0], ["armoury", "", 1], ["armoury", "", 2], ["sandbox", "", 0], ["sandbox", "People", 0], ["sandbox", "Maps", 0]]):
 		m.sec = k[1] if k[1] != "" else "Comfort"
 		if k[0] == "sandbox" and k[1] != "":
 			m.cat = k[1]

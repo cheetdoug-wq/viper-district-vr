@@ -55,11 +55,12 @@ func _build() -> void:
 			label = Data.GUNS[id].label + " magazine"
 			m = 0.3
 		"shell":
-			mesh = G.mesh("Ammo:shell")
-			half = Vector3(0.04, 0.012, 0.012)
-			label = "Shells"
-			m = 0.08
-			rounds = 2
+			var fk: String = Data.GUNS.get(id, {}).get("feed", "shell")
+			mesh = G.mesh("Ammo:" + fk)
+			half = {"g40": Vector3(0.05, 0.021, 0.021), "clip": Vector3(0.04, 0.032, 0.012), "belt": Vector3(0.09, 0.07, 0.05)}.get(fk, Vector3(0.04, 0.012, 0.012))
+			label = {"g40": "40 mm grenade", "clip": "Clip", "round": "Rounds", "belt": "Ammo box"}.get(fk, "Shells")
+			m = {"g40": 0.25, "belt": 2.0}.get(fk, 0.08)
+			rounds = {"g40": 1, "clip": 5, "belt": 300}.get(fk, 2)
 		"loader":
 			mesh = G.mesh("Ammo:loader")
 			half = Vector3(0.03, 0.02, 0.02)
@@ -86,7 +87,7 @@ func _build() -> void:
 		var mi := MT.inst(mesh)
 		add_child(mi)
 		mi.name = "Vis"
-		if kind == "shell":
+		if kind == "shell" and rounds == 2:
 			var b := MT.inst(mesh)
 			add_child(b)
 			b.position = Vector3(0, 0, 0.026)
@@ -165,6 +166,8 @@ func _bump(o: Node) -> void:
 	if v * mass > 3.0:
 		G.world.noise(global_position, 7)
 
+func ammo_mesh() -> String:
+	return "Ammo:" + (Data.GUNS.get(id, {}).get("feed", "shell") if kind == "shell" else kind)
 # ---- hands
 func held() -> bool:
 	return hands.size() > 0
@@ -175,7 +178,7 @@ func offer(p: Transform3D, hand) -> Array:
 	var l := global_transform.affine_inverse() * p
 	var c: Vector3 = $Shape.position
 	if kind == "melee":
-		var on := Vector3(0, 0, 0) if id == "Baton" else Vector3(-0.045, -0.02 if id != "Knife" else -0.045, 0)
+		var on := Vector3(0, 0, 0) if id == "Baton" else Vector3(-0.045, {"Knife": -0.045, "Kukri": -0.03}.get(id, -0.02), 0)
 		var d := l.origin.distance_to(on)
 		var up := Basis(Vector3(0, 0, -1), Vector3.UP, Vector3.RIGHT)
 		if held() or d > 0.16:
@@ -187,8 +190,8 @@ func offer(p: Transform3D, hand) -> Array:
 		var lo: Vector3 = -Gun.vv(G.models.guns.meta[id].dir) * minf(half.y * 0.55, 0.05) if id != "Taser" else Vector3.ZERO
 		var mp: Vector3 = hand.mag_palm(id) if hand is Hand else Vector3.INF
 		return [l.origin.distance_to(l.origin.clamp(c - half, c + half)), "free", Transform3D(Basis(Vector3(0, 0, -1), Vector3.UP, Vector3.RIGHT).inverse(), mp if mp != Vector3.INF else lo)]
-	if kind in ["shell", "loader"] and hand is Hand and hand.mag_palm("Ammo:" + kind) != Vector3.INF:
-		return [l.origin.distance_to(l.origin.clamp(c - half, c + half)), "free", Transform3D(Basis(Vector3(0, 0, -1), Vector3.UP, Vector3.RIGHT).inverse(), hand.mag_palm("Ammo:" + kind))]
+	if kind in ["shell", "loader"] and hand is Hand and hand.mag_palm(ammo_mesh()) != Vector3.INF:
+		return [l.origin.distance_to(l.origin.clamp(c - half, c + half)), "free", Transform3D(Basis(Vector3(0, 0, -1), Vector3.UP, Vector3.RIGHT).inverse(), hand.mag_palm(ammo_mesh()))]
 	var s := l.origin.clamp(c - half, c + half)
 	return [s.distance_to(l.origin), "free", Transform3D(l.basis.orthonormalized(), s)]
 func grabbed(h, _part: String) -> void:
