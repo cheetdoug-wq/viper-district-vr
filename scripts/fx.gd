@@ -406,7 +406,8 @@ func impact(at: Vector3, n: Vector3, big := false) -> void:
 		G.play("ricochet", at, 0.5, 1.0, 3.0, 0.1)
 	else:
 		G.play("chip", at, 0.5, 1.0, 3.0, 0.03)
-func tracer(a: Vector3, b: Vector3) -> void:
+var streaks := {}  # one glow per colour
+func tracer(a: Vector3, b: Vector3, c := Color(0, 0, 0, 0)) -> void:
 	var d := b - a
 	var l := d.length()
 	if l < 1.0:
@@ -415,8 +416,11 @@ func tracer(a: Vector3, b: Vector3) -> void:
 	var t: Array = tracers[ti]
 	var L := minf(l * 0.7, 7.0)
 	t[0].global_transform = Transform3D(Basis.looking_at(d / l, Vector3.UP if absf(d.y / l) < 0.98 else Vector3.RIGHT).scaled_local(Vector3(1, 1, L)), a + d / l * minf(l - L * 0.5, L * 0.5 + randf() * maxf(0.0, l - L)))
+	if not streaks.has(c):
+		streaks[c] = MT.glow(Color(c.r, c.g, c.b, 0.9) if c.a > 0.0 else Color(1, 0.82, 0.45, 0.75))
+	t[0].material_override = streaks[c]
 	t[0].visible = true
-	t[1] = 0.045
+	t[1] = 0.10 if c.a > 0.0 else 0.045
 func muzzle(at: Vector3, dir: Vector3, k := 1.0) -> void:
 	flash = 1.0 * k
 	flash_node.global_position = at + dir * 0.05

@@ -127,6 +127,49 @@ Everything below is used with thanks. Models were cut up, rescaled, re-textured 
 | [Old Rusty Frying Pan](https://sketchfab.com/3d-models/free-model-old-rusty-frying-pan-1fdc84a7be2c4348b281490c89d76062) | Anwar Ali | CC BY 4.0 |
 | [Chainsaw](https://sketchfab.com/3d-models/chainsaw-8d1c55a879b046ba940414f5ee57f401) | Rescue3D Assets | CC BY 4.0 |
 | [доберман dog](https://sketchfab.com/3d-models/dog-2f9986e6ba4345fdabf71ed43c1086dd) | Paleo Modelist | CC BY 4.0 |
+| [Adaptive Combat Rifle](https://sketchfab.com/3d-models/adaptive-combat-rifle-a18a8008a299430caa5f1fe05563c949) | doomsentinel | CC BY 4.0 |
+| [DAE -  Rigby Hunting Rifle - Game Ready Asset](https://sketchfab.com/3d-models/dae-rigby-hunting-rifle-game-ready-asset-e77855f0c3ea4340a4d67a4ece4b87ac) | Martijn | CC BY 4.0 |
+| [Nagant M1895 Revolver](https://sketchfab.com/3d-models/nagant-m1895-revolver-d8ce5431c53c4f32af9c82fbd2ffeac6) | SpatialNeglect | CC BY 4.0 |
+| [AS Val](https://sketchfab.com/3d-models/as-val-19866d2cb0bb45099185c93fee408f0a) | Adrian Kozioł | CC BY 4.0 |
+| [STG-44](https://sketchfab.com/3d-models/stg-44-fe139cf77b384d3fbf40bef53a6c809c) | Arbuzz747 | CC BY 4.0 |
+| [H&K G3 (of some description)](https://sketchfab.com/3d-models/hk-g3-of-some-description-df987cb529fe4c7ba2dc643e649143bc) | Neerhom_mod | CC BY 4.0 |
+| [Low-Poly AN-94](https://sketchfab.com/3d-models/low-poly-an-94-3d980c78a44a4bd6928dfeda60a11d21) | TastyTony | CC BY 4.0 |
+| [M1 Carbine](https://sketchfab.com/3d-models/m1-carbine-d9edbccc56fe4b6db765ebc494dc2ceb) | roelandvermeulen | CC BY 4.0 |
+| [Low-Poly QBZ-95](https://sketchfab.com/3d-models/low-poly-qbz-95-ae28b8e93d794dd19ae1ac622ec6b2f8) | TastyTony | CC BY 4.0 |
+| [Low-Poly HK XM8](https://sketchfab.com/3d-models/low-poly-hk-xm8-67812c3deefc4d0991a721f7ec7d8a7d) | TastyTony | CC BY 4.0 |
+| [SKS](https://sketchfab.com/3d-models/sks-ea48b79acd354e4d8aa5ac901218ae5e) | SpatialNeglect | CC BY 4.0 |
+| [Suomi KP-31](https://sketchfab.com/3d-models/suomi-kp-31-7e5a00199276485b96b4749f68a0a9a0) | soidev | CC BY 4.0 |
+| [Low-Poly Sig MCX](https://sketchfab.com/3d-models/low-poly-sig-mcx-9a6f000c43644afe900669b6e7202378) | TastyTony | CC BY 4.0 |
+| [MAT-49](https://sketchfab.com/3d-models/mat-49-cc2271f794c748da85f48c40202fac7f) | Joe-Louis | CC BY 4.0 |
+| [Low-Poly Sig MPX](https://sketchfab.com/3d-models/low-poly-sig-mpx-ac70a5fcfff348168d6f3ea2919522c7) | TastyTony | CC BY 4.0 |
+| [CZ Scorpion Evo3 A1](https://sketchfab.com/3d-models/cz-scorpion-evo3-a1-479b255cf4a247449945894ef4870541) | AlexFinsher | CC BY 4.0 |
+| [Low Poly MP9 Modified](https://sketchfab.com/3d-models/low-poly-mp9-modified-439bee18ef154c0cad7d8268d132c490) | Naudaff3D | CC BY 4.0 |
+| [AK12 - 3D Model Assault Rifle](https://sketchfab.com/3d-models/ak12-3d-model-assault-rifle-d431b6b4931743a79536b1308da21c7e) | momsboxtv | CC BY 4.0 |
+| [Low-Poly RPK](https://sketchfab.com/3d-models/low-poly-rpk-acdc6fe399514c41aa4130f8044875fb) | TastyTony | CC BY 4.0 |
+| [Low-Poly Bren Gun](https://sketchfab.com/3d-models/low-poly-bren-gun-035555d607c142528e2eaf4c02af8c5b) | TastyTony | CC BY 4.0 |
+| [Low-Poly CZ 805 Bren](https://sketchfab.com/3d-models/low-poly-cz-805-bren-ffc93e9963ab4566b8908f57209f98a1) | TastyTony | CC BY 4.0 |
+| [Low-Poly BAR M1918a2](https://sketchfab.com/3d-models/low-poly-bar-m1918a2-7b97c426f5fd4ed494fb8a3477f62c99) | TastyTony | CC BY 4.0 |
+| [DP28 Light Machine Gun Low-poly PBR](https://sketchfab.com/3d-models/dp28-light-machine-gun-low-poly-pbr-03978b66f0c646f19e9502634f0ad20a) | MaX3Dd | CC BY 4.0 |
+| [Lee Enfield MKIII](https://sketchfab.com/3d-models/lee-enfield-mkiii-f6a2160daf134071a84e3cae5f831875) | Moony_State | CC BY 4.0 |
+| [CheyTac M300 (McMillan stock)](https://sketchfab.com/3d-models/cheytac-m300-mcmillan-stock-ef18b1cce6834df7804ea63aa61ce63a) | Ole Gunnar Isager | CC BY 4.0 |
+| [Model 1887 - Rusty Lever Action Shotgun](https://sketchfab.com/3d-models/model-1887-rusty-lever-action-shotgun-ca1a747f27cd4a4080098d6823105b7f) | Ashe | CC BY 4.0 |
+| [Low-Poly GM6 Lynx](https://sketchfab.com/3d-models/low-poly-gm6-lynx-f97de5fb470943f49a3481586a642380) | TastyTony | CC BY 4.0 |
+| [SIG Sauer Handgun](https://sketchfab.com/3d-models/sig-sauer-handgun-60a8cea2656640f3b4e0968650a2167b) | Michael Egorov | CC BY 4.0 |
+| [golden desert eagle](https://sketchfab.com/3d-models/golden-desert-eagle-557806c2e7ba476085281a94b91cfc89) | javadbayat | CC BY 4.0 |
+| [Walther P99](https://sketchfab.com/3d-models/walther-p99-8b8153f8d1594f598961b2345f47da9b) | tel-roman | CC BY 4.0 |
+| [Low-Poly RSh-12](https://sketchfab.com/3d-models/low-poly-rsh-12-50567ba96a5340958aafe9b90db35e66) | TastyTony | CC BY 4.0 |
+| [webley 455 Mk VI](https://sketchfab.com/3d-models/webley-455-mk-vi-795a51c9332b4214b8c30cb775f8c197) | Willem Verheughe | CC BY 4.0 |
+| [Tulsky Tokarev(TT)](https://sketchfab.com/3d-models/tulsky-tokarevtt-525134dace5646f282b7ce727e787fe2) | e.belous | CC BY 4.0 |
+| [Colt SAA "Peacemaker"](https://sketchfab.com/3d-models/colt-saa-peacemaker-fb974d4ab8be44feb9c7acb0a1a8af75) | Tuuttipingu | CC BY 4.0 |
+| [FN Five-seveN](https://sketchfab.com/3d-models/fn-five-seven-b896f7b001864805ae09bb2280b1795a) | TastyTony | CC BY 4.0 |
+| [High Standard Derringer .22](https://sketchfab.com/3d-models/high-standard-derringer-22-20af558d0a7f44a0ba98d49af01e1f93) | alexm00 | CC BY 4.0 |
+| [Low-Poly Browning Hi-Power](https://sketchfab.com/3d-models/low-poly-browning-hi-power-e9701eeba3904caa81bed0a4a0fe9eeb) | TastyTony | CC BY 4.0 |
+| [Colt Rebel .357](https://sketchfab.com/3d-models/colt-rebel-357-40d1d6da05db4e07b8d1364349aa5d8e) | Kommander Karl | CC BY 4.0 |
+| [Steampunk Revolver (With Animations)](https://sketchfab.com/3d-models/steampunk-revolver-with-animations-38f052a2027346e2943b4c76d2572415) | Eduardo Kuhn | CC BY 4.0 |
+| [Revolver Navy Colt 1851 Silver](https://sketchfab.com/3d-models/revolver-navy-colt-1851-silver-c254bb8ee01a4d9db9e6bbdc652d6c11) | Johan Pindeville | CC BY 4.0 |
+| [Quad Barrel Shotgun](https://sketchfab.com/3d-models/quad-barrel-shotgun-a564c7b0d4194577baf49e6c5066635d) | soidev | CC BY 4.0 |
+| [PL-14 Game-ready](https://sketchfab.com/3d-models/pl-14-game-ready-edf0d98cfad143a1a71d9247b1a42062) | e.belous | CC BY 4.0 |
+| [Springfield XD-MOD2 - Tan](https://sketchfab.com/3d-models/springfield-xd-mod2-tan-0a775c7a54b7484a8d5be57d986cf00d) | Orshia 3D | CC BY 4.0 |
 | [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library) | Ben Jaszczak and contributors | CC0 |
 | [Microsoft Rocketbox avatars (people)](https://github.com/microsoft/Microsoft-Rocketbox) | Microsoft | MIT |
 | [Textures, props and skies](https://polyhaven.com) | Poly Haven | CC0 |

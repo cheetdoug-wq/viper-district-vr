@@ -8,7 +8,17 @@ A police tactical shooter for Meta Quest 2, 3, 3S and Pro. Built with Godot 4.5.
 
 Breach locked doors, shout suspects down, watch for the ones who fake it, cuff them or fight them, drive the cruisers, and chase a truck from the door of a police helicopter before you finish it on the ground.
 
-34 missions, random raids and an endless wave mode across 18 maps, 73 guns you load by hand, a police dog, a sandbox, and a precinct to walk around in.
+34 missions, random raids and an endless wave mode across 18 maps, 116 guns you load by hand, a police dog, a sandbox, and a precinct to walk around in.
+
+## New in 4.5
+
+- **43 new guns, 116 in all:** ACR, AS Val, StG 44, G3, AN-94, M1 Carbine, QBZ, XM8, MCX, AK-12, CZ 805, Suomi, MAT-49, MPX, Scorpion Evo, MP9, RPK, Bren, BAR, DP-28, Lee-Enfield, a big-game rifle, CheyTac, Lynx .50, SKS, the lever-action 1887, a four-barrel shotgun, eight pistols and eight revolvers, from a derringer to a steampunk six-shooter.
+- **The gun room:** every gun and hand weapon now hangs on the walls of one room inside the precinct, with its name and price. Nothing is out in the yard any more. Take anything to the range and try it; buy it to keep it.
+- **The gunsmith:** walk up to the screen in the gun room with a gun in your hand and it opens that gun.
+- **Finishes:** 20 new ones, like dragon scale, flames, Damascus, gold scrollwork, neon grid and walnut. The slide, the magazine and the trigger can each have their own, and the shine goes from matte to mirror, worn or sparkling.
+- **Make it yours:** stickers, engraving, a kill counter that really counts, and coloured tracers. "Surprise me" makes up a look, "Look on every gun" copies it to all of yours.
+- **Grips:** your fingers close round every new gun, front and back, and round its magazine.
+- **Fixed:** heavy machine guns and big rifles lagged behind your hand.
 
 ## New in 4.4
 

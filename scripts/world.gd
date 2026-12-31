@@ -348,7 +348,7 @@ func fire(o: Vector3, d: Vector3, gun: String, who, T := {}) -> void:
 					b.shove(from, 0.8)
 			break
 		if i % 3 == 0:
-			G.fx.tracer(o, end)
+			G.fx.tracer(o, end, Data.TRACE.get(D.get("trace", ""), Color(0, 0, 0, 0)))
 		if i == 0 and am != "less" and (who == null or who is Player or (who is NPC and who.team == "cop")):
 			for k in people:
 				if k.team == "crim" and k.alive and k.state in ["guard", "alert", "fight"]:

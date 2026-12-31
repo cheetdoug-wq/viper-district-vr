@@ -170,6 +170,8 @@ func redress() -> void:
 	for n in parts:
 		for mi in parts[n].find_children("*", "MeshInstance3D", true, false):
 			MT.dress(mi, true)
+	if has_meta("counter"):
+		remove_meta("counter")
 	tip_x = 0.0
 	lamp = Vector3.ZERO
 	var had: int = D.mag
@@ -240,20 +242,23 @@ static func dress(root: Node3D, pt: Dictionary, g: String, f: Dictionary) -> voi
 		ch_.add_child(MT.inst(G.mesh("Charm:" + str(f.charm))))
 		root.add_child(ch_)
 		ch_.position = heel(g)
-	var p: int = clampi(int(f.get("paint", 0)), 0, Data.PAINT.size() - 1)
-	if p > 0:
-		var c: Color = Data.PAINT[p][1]
-		for n in pt:
-			for mi in pt[n].find_children("*", "MeshInstance3D", true, false):
-				for i in mi.mesh.get_surface_count():
-					var m = mi.get_surface_override_material(i)
-					if m is ShaderMaterial and m.shader.resource_path.ends_with("tex2.gdshader"):
-						var q: ShaderMaterial = m.duplicate()
-						q.set_shader_parameter("paint", Vector4(c.r, c.g, c.b, 1.0))
-						if Data.PAINT[p][2] != null:
-							var e: Color = Data.PAINT[p][2]
-							q.set_shader_parameter("paint2", Vector4(e.r, e.g, e.b, float(Data.PAINT[p][3]) if Data.PAINT[p].size() > 3 else 1.0))
-						mi.set_surface_override_material(i, MT.track(q))
+	if not f.is_empty():
+		Deco.spray(pt, f)
+		Deco.put_on(root, pt, g, f, kills_of(g))
+const Deco := preload("res://scripts/deco.gd")
+static func kills_of(g: String) -> int:
+	return int(G.save.get("gunkills", {}).get(g, 0))
+# one more for the little display on the side
+static func tally(g: String) -> void:
+	if not G.save.has("gunkills"):
+		G.save.gunkills = {}
+	G.save.gunkills[g] = kills_of(g) + 1
+func scored() -> void:
+	tally(id)
+	if has_meta("counter"):
+		var l = get_meta("counter")
+		if is_instance_valid(l):
+			l.text = "%04d" % (kills_of(id) % 10000)
 # the back edge at the bottom of the grip, where a lanyard goes
 static var heels := {}
 static func heel(g: String) -> Vector3:
@@ -461,7 +466,7 @@ func pull() -> void:
 				dry()
 				return
 		else:
-			ch_i = 0 if ch[0] == 1 else ch.size() - 1
+			ch_i = maxi(0, ch.find(1))
 			if ch[ch_i] != 1:
 				dry()
 				return

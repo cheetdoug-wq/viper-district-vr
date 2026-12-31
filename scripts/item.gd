@@ -87,6 +87,8 @@ func _build() -> void:
 		var mi := MT.inst(mesh)
 		add_child(mi)
 		mi.name = "Vis"
+		if kind == "mag" and not Gun.stock and G.save.fit.has(id):
+			Gun.Deco.spray({"mag": self}, G.save.fit[id])
 		if kind == "shell" and rounds == 2:
 			var b := MT.inst(mesh)
 			add_child(b)
@@ -204,7 +206,7 @@ func grabbed(h, _part: String) -> void:
 	hands.append(h)
 	freeze = false
 	sleeping = false
-	gravity_scale = 0.0 if mass < 8.0 else 0.6
+	gravity_scale = 0.0 if mass < 8.0 or kind == "gun" else 0.6
 	collision_layer = 128 if big else 2
 	add_collision_exception_with(G.player)
 	used = true
@@ -273,19 +275,19 @@ func target() -> Transform3D:
 			t = Transform3D(bs, (pa + pb) * 0.5 - bs * ((la + lb) * 0.5))
 	return t
 func drive(t: Transform3D, dt: float) -> void:
-	var k := clampf(1.12 - mass * 0.085 / maxf(1.0, hands.size() * 1.6), 0.10, 1.0)
+	var k := clampf(1.12 - mass * 0.085 / maxf(1.0, hands.size() * 1.6), 0.45 if kind == "gun" else 0.10, 1.0)
 	var dp := t.origin - global_position
 	if dp.length() > 1.6:
 		global_transform = t
 		linear_velocity = Vector3.ZERO
 		return
-	linear_velocity = (dp / dt * k).limit_length(16.0 if mass < 8 else 5.0) + G.player.platform_vel() * (1.0 if k > 0.9 else k)
+	linear_velocity = (dp / dt * k).limit_length(16.0 if mass < 8 or kind == "gun" else 5.0) + G.player.platform_vel() * (1.0 if k > 0.9 else k)
 	var q := (t.basis.orthonormalized() * global_basis.orthonormalized().inverse()).get_rotation_quaternion()
 	if q.w < 0:
 		q = -q
 	var an := q.get_angle()
 	if an > 0.0005:
-		angular_velocity = (q.get_axis() * an / dt * k).limit_length(34.0 if mass < 8 else 9.0)
+		angular_velocity = (q.get_axis() * an / dt * k).limit_length(34.0 if mass < 8 or kind == "gun" else 9.0)
 	else:
 		angular_velocity = Vector3.ZERO
 

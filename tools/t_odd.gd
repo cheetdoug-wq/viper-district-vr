@@ -32,7 +32,7 @@ func _ready() -> void:
 			it.mag_n = 0
 			await wait(10)
 		else:
-			for k in 9:
+			for k in 13:
 				if it.live() == 0:
 					break
 				await pull(R)
@@ -54,6 +54,8 @@ func _ready() -> void:
 			if L.item == null:
 				break
 			var c: Vector3 = it.to_global(Gun.vv(it.meta.tube) if it.meta.has("tube") else it.mag_home)
+			if it.brk:
+				c = it.to_global(it.parts.barrel.transform * (Gun.vv(it.meta.chambers[maxi(0, it.ch.find(0))]) - Gun.vv(it.meta.hinge)))
 			if L.item.kind == "mag":
 				var dir := Gun.vv(it.meta.dir)
 				var rel: Transform3D = L.item.global_transform.affine_inverse() * L.grip_node.global_transform

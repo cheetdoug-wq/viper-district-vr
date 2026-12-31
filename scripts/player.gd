@@ -265,6 +265,10 @@ func try_holster(it: Item, h: Hand) -> void:
 				ok = (it is Gun and it.D.mass > 2.0) or (it.kind == "melee" and it.id not in ["Knife", "Kukri", "Karambit"])
 			"chest":
 				ok = it.kind == "nade" or (it.kind == "pickup" and it.mass < 1.5 and it.half.length() < 0.16) or it.id == "Knife"
+		if ok and it is Gun and G.game.mode == "hub" and not G.game.owns(it.id):
+			G.game.toast("Not yours yet: $%d. The gunsmith's screen in the armoury sells it." % it.D.price)
+			G.play("dry", p, 0.5)
+			return
 		if ok:
 			stow(it, s)
 			h.buzz(0.6, 0.06)

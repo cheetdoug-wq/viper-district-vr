@@ -333,6 +333,8 @@ func load_place(n: String, m: String) -> void:
 	suspect = null
 	racks = []
 	console = null
+	smith = null
+	smith_g = ""
 	beacon.visible = false
 	board = null
 	G.set_music("", "")
@@ -1093,6 +1095,15 @@ func killed(n: NPC, h: Dictionary) -> void:
 		return
 	kills += 1
 	G.save.kills = int(G.save.kills) + 1
+	if h.get("mine", false) and Data.GUNS.has(str(h.get("gun", ""))):
+		var mine: Gun = null
+		for q in [G.player.R, G.player.L]:
+			if q.item is Gun and q.item.id == h.gun:
+				mine = q.item
+		if mine:
+			mine.scored()
+		else:
+			Gun.tally(h.gun)
 	if patrol:
 		patrol.killed(n)
 	if live():
@@ -1697,7 +1708,7 @@ func wear_it(k: String, v, price: int, l: String) -> void:
 var piece: Item
 func tick_piece(dt: float) -> void:
 	var at: Menu = null
-	for p in [menu, console]:
+	for p in [menu, console, smith]:
 		if p != null and is_instance_valid(p) and p.page == "armoury" and Data.GUNS.has(p.bench) and (p == menu or G.player.global_position.distance_to(p.global_position) < 6.5):
 			at = p
 			break
@@ -1716,7 +1727,7 @@ func tick_piece(dt: float) -> void:
 		piece.set_meta("shown", true)
 		piece.set_process(false)
 		piece.set_physics_process(false)
-	var big := 1.5 if at == menu else 2.2
+	var big := 1.5 if at == menu else 1.35 if at == smith else 2.2
 	var o := at.to_global(Vector3(at.size_m.x * 0.5 + (0.42 if at == menu else 0.34), 0.05, 0.10))
 	piece.global_transform = Transform3D(Basis(Vector3.UP, G.now * 0.7).scaled(Vector3.ONE * big), o) * Transform3D(Basis(), -Vector3(0.12, 0.02, 0))
 func buy_armor() -> void:
@@ -1727,7 +1738,7 @@ func buy_armor() -> void:
 		G.write()
 		redraw()
 func redraw() -> void:
-	for m in [menu, console]:
+	for m in [menu, console, smith]:
 		if m:
 			m.draw()
 func rack(k: String, id: String, t: Transform3D) -> void:
@@ -1738,81 +1749,49 @@ func restock() -> void:
 		fill_racks()
 func fill_racks() -> void:
 	racks = []
-	var x := 8.6
-	var flat := Basis(Vector3(0, 1, 0), PI)
-	var i := 0
-	for g in ["Rifle", "Scar", "Ak", "Lmg", "Dmr", "Sniper", "Pump", "Auto12", "Smg", "Vector", "Shotgun"]:
-		if owns(g):
-			rack("gun", g, Transform3D(flat, Vector3(9.35 + (i % 4) * 1.32, 2.28 - (i / 4) * 0.42, -21.24)))
-			i += 1
-	east_wall()
-	i = 0
-	for g in ["Handgun", "Colt", "Revolver", "Eagle", "Tec9", "Taser"]:
-		if owns(g):
-			rack("gun", g, Transform3D(flat, Vector3(14.35 + (i % 2) * 0.62, 2.10 - (i / 2) * 0.42, -21.24)))
-			i += 1
-	x = 15.9
-	for g in ["Baton", "Bat", "Crowbar", "Katana", "Kukri", "Knife"]:
-		if owns(g):
-			rack("melee", g, Transform3D(Basis() if g != "Baton" else Basis(Vector3(0, 0, 1), PI / 2), Vector3(x, 1.45 if not g in ["Knife", "Kukri"] else 1.7, -21.22)))
-		x += 0.55
-	x = 8.7
+	var x := 9.35
 	for g in ["FragGrenade", "FragGrenade", "Flashbang", "Flashbang", "SmokeGrenade", "Molotov"]:
-		rack("nade", g, Transform3D(Basis(), Vector3(x, 0.92, -18.05)))
+		rack("nade", g, Transform3D(Basis(), Vector3(x, 0.92, -14.98)))
 		x += 0.42
-	x = 12.5
+	x = 15.95
 	for g in ["Medkit", "Medkit", "BodyArmor", "Adrenaline"]:
-		rack("pickup", g, Transform3D(Basis(), Vector3(x, 0.92, -18.05)))
+		rack("pickup", g, Transform3D(Basis(), Vector3(x, 0.92, -14.98)))
 		x += 0.62
-	x = 16.3
+	x = 9.6
 	for g in ["AmmoBox", "RiotShield", "GasCan"]:
-		rack("nade" if g == "GasCan" else "pickup", g, Transform3D(Basis(), Vector3(x, 0.92, -18.05)))
+		rack("nade" if g == "GasCan" else "pickup", g, Transform3D(Basis(), Vector3(x, 0.92, -15.3)))
 		x += 0.75
 	for j in 4:
 		if owns(["Handgun", "Smg", "Rifle", "Revolver"][j]):
 			rack("gun", ["Handgun", "Smg", "Rifle", "Revolver"][j], Transform3D(Basis(Vector3.RIGHT, PI / 2) * Basis(Vector3(0, 1, 0), PI), Vector3(-9.05, 1.03, -9.6 - j * 3.0)))
-# the long board on the side wall: everything that does not fit behind the counter
-func east_wall() -> void:
-	board_up("EastWall", -21.4, -12.5, ["Hk416", "Ak47", "G36", "Aug", "Lr300", "Uzi", "Ump", "Svd", "Awp", "M82", "Kar98", "Winchester", "Mac10", "Spas", "Aa12", "Coach", "Pkm", "Gl06", "Rpg", "Minigun", "P90", "Mp7", "Aks74u", "GoldAk", "Usp", "Beretta", "Makarov", "Luger", "Python"])
-	board_up("EastWall2", -8.3, -0.12, ["Mosin", "Garand", "M14", "Fal", "M16", "Famas", "Tavor", "Honey", "Groza", "Vss", "Tommy", "Ppsh", "Mp40", "Vityaz", "Rpd", "M60", "Ks23", "Saiga", "M79", "Flamer", "Crossbow", "Skorpion", "M712", "Flint", "Cz75", "Ppk", "Snub", "Karambit", "Pan", "Tomahawk", "Machete", "Fireaxe", "Sledge", "Chainsaw"])
-func board_up(nm: String, z0: float, z1: float, L: Array) -> void:
-	if G.world.get_node_or_null(nm) == null:
-		var n := Node3D.new()
-		n.name = nm
-		G.world.add_child(n)
-		var low := nm == "EastWall2"
-		var B := [["WoodPanel", Vector3(19.66, 1.76 if low else 1.98, (z0 + z1) * 0.5), Vector3(0.08, 2.30 if low else 1.86, z1 - z0)]]
-		for y in [0.66, 1.11, 1.56, 2.01] if low else [1.11, 1.56, 2.01, 2.46]:
-			B.append(["MetalDark", Vector3(19.55, y, (z0 + z1) * 0.5), Vector3(0.16, 0.04, z1 - z0)])
-		for q in B:
-			var m := MeshInstance3D.new()
-			var b := BoxMesh.new()
-			b.size = q[2]
-			m.mesh = b
-			m.material_override = MT.get_mat(q[0])
-			m.position = q[1]
-			n.add_child(m)
-	var z := z0 + 0.2
-	var row := 0
-	for g in L:
-		if not owns(g):
-			continue
-		var cold := Data.MELEE.has(g)
-		var a: AABB = G.mesh(g + ":body").get_aabb()
-		var lie: bool = cold and g != "Chainsaw"  # blades and clubs lie on their side, handle to the left
-		var lo := a.position.y if lie else a.position.x
-		var fr: float = a.end.y if lie else a.end.x if cold else maxf(a.end.x, Data.GUNS[g].muzzle.x + (0.45 if g == "Rpg" else 0.0))
-		var l := fr - lo + 0.09
-		if z + l > z1 - 0.05:
-			z = z0 + 0.2
-			row += 1
-		var y: float = ([2.24, 1.79, 1.34, 0.89] if nm == "EastWall2" else [2.24, 1.79, 1.34, 2.66])[row % 4] - (0.02 if row < 3 else 0.0)
-		var tb := Basis(Vector3.UP, -PI / 2)
-		rack("melee" if cold else "gun", g, Transform3D(tb * Basis(Vector3(0, 0, 1), -PI / 2) if lie else tb, Vector3(19.50, y, z - lo + 0.03)))
-		racks[-1].far = true
-		z += l
+	if room == null or not is_instance_valid(room):
+		room = load("res://scripts/armoury.gd").new()
+		G.world.add_child(room)
+	else:
+		room.clear()
+# every gun there is, on the walls of one room
+var room
+var smith: Menu  # the gunsmith's screen in the middle of it
+# the gunsmith looks at whatever you hold
+var smith_g := ""
+func smith_tick() -> void:
+	if smith == null or not is_instance_valid(smith):
+		return
+	var g := ""
+	for h in [G.player.R, G.player.L]:
+		if h.item is Gun:
+			g = h.item.id
+			break
+	if g != smith_g:
+		smith_g = g
+		if g != "" and G.player.global_position.distance_to(smith.global_position) < 9.0:
+			smith.page = "armoury"
+			smith.bench = g
+			smith.draw()
 func rack_tick(dt: float) -> void:
-	var close := [G.player.global_position.distance_squared_to(Vector3(17.5, 0, -17)) < 90.0, G.player.global_position.distance_squared_to(Vector3(17.5, 0, -2)) < 90.0]
+	if room and is_instance_valid(room):
+		room.tick(dt)
+		smith_tick()
 	for a in again.duplicate():  # knocked-out dummies come back
 		a[2] -= dt
 		if a[2] <= 0.0:
@@ -1821,12 +1800,6 @@ func rack_tick(dt: float) -> void:
 				G.world.remove_npc(a[0])
 			dummy(a[1])
 	for r in racks:
-		if r.has("far"):
-			var near: bool = close[1 if r.t.origin.z > -9.0 else 0]
-			if r.it and is_instance_valid(r.it) and not r.it.used:
-				r.it.visible = near
-			elif not near:
-				continue
 		if r.it == null or not is_instance_valid(r.it) or r.it.used:
 			r.w -= dt
 			if r.w <= 0.0:
@@ -1854,6 +1827,11 @@ func build_hub() -> void:
 	console.global_position = Vector3(0, 1.78, -14.68)
 	console.scale = Vector3.ONE * 1.75
 	fill_racks()
+	smith = Menu.new().open_up()
+	W.add_child(smith)
+	smith.global_transform = Transform3D(Basis(Vector3.UP, -PI / 2) * Basis(Vector3.RIGHT, -0.12), Vector3(13.7, 1.62, -15.1))
+	smith.scale = Vector3.ONE * 1.02
+	smith.go("armoury")
 	for i in 12:
 		var t := Target.new().setup("mover" if i in [5, 9, 10] else "plate")
 		W.add_child(t)
@@ -1869,7 +1847,7 @@ func build_hub() -> void:
 	board.text = "RANGE  0"
 	board.modulate = Color(1, 0.8, 0.35)
 	W.add_child(board)
-	for a in [["ARMOURY", Vector3(13.7, 2.95, -21.2), 0.0], ["GYM", Vector3(13.6, 2.8, -1.0), PI]]:
+	for a in [["ARMOURY", Vector3(7.44, 2.85, -15.1), -PI / 2], ["GUNSMITH", Vector3(13.62, 2.20, -15.1), -PI / 2], ["GYM", Vector3(13.6, 2.8, -1.0), PI]]:
 		var l := Label3D.new()
 		l.font = board.font
 		l.font_size = 80
@@ -1877,6 +1855,8 @@ func build_hub() -> void:
 		l.text = a[0]
 		l.position = a[1]
 		l.rotation.y = a[2]
+		if a[0] == "GUNSMITH":
+			l.pixel_size = 0.0016
 		l.double_sided = false
 		l.modulate = Color(0.75, 0.87, 1)
 		W.add_child(l)
@@ -1894,14 +1874,14 @@ func build_hub() -> void:
 	W.star.set_point_disabled(0, false)
 	spawn_dog(W.near_spot(Vector3(3.4, 0, -7.6), 0.3), 0.5, true)
 	# the rest of the shift
-	for q in [["patrol", Vector3(-6.5, 0, -11.5), 0.6], ["detective", Vector3(6.2, 0, -12.4), -0.5], ["marksman", Vector3(-14.5, 0, -5.2), -1.9], ["breacher", Vector3(12.6, 0, -17.6), -2.2], ["patrol", Vector3(-8.0, 0, 7.8), 0.2]]:
+	for q in [["patrol", Vector3(-6.5, 0, -11.5), 0.6], ["detective", Vector3(6.2, 0, -12.4), -0.5], ["marksman", Vector3(-14.5, 0, -5.2), -1.9], ["breacher", Vector3(6.4, 0, -17.6), 1.2], ["patrol", Vector3(-8.0, 0, 7.8), 0.2]]:
 		var n: NPC = W.spawn_npc(q[0], W.near_spot(q[1], 0.3), q[2])
 		n.stay = true
 		n.state = "guard"
 	for i in 9:
 		var it := Item.make("pickup", ["MoneyBag", "Toolbox", "DonutBox", "GasCan", "Laptop", "GoldBar", "Coffee", "EnergyDrink", "RiotShield"][i]) if i != 3 else Item.make("nade", "GasCan")
 		W.add_child(it)
-		it.global_position = Vector3(19.4, 1.0 + it.half.y, -13.4 - i * 0.85)
+		it.global_position = Vector3([14.0, 14.45, 14.9, 15.85, 16.3, 16.75, 17.2, 17.65, 18.1][i], 0.93 + it.half.y, -15.3)
 func target_hit(_t: Target) -> void:
 	var n := G.now
 	combo = combo + 1 if n - last_hit < 2.0 else 1
@@ -2063,13 +2043,13 @@ func close_menu() -> void:
 		G.ui("ui_back", 0.6)
 func tick_laser() -> void:
 	var P: Player = G.player
-	var pans := [menu] if menu else [console] if console and P.eye().distance_to(console.global_position) < 6.5 else [patrol.pad] if patrol and patrol.pad and patrol.pad.visible else []
+	var pans := [menu] if menu else [console] if console and P.eye().distance_to(console.global_position) < 6.5 else [smith] if smith and P.eye().distance_to(smith.global_position) < 4.5 else [patrol.pad] if patrol and patrol.pad and patrol.pad.visible else []
 	for i in 2:
 		var h: Hand = [P.L, P.R][i]
 		var L: Array = lasers[i]
 		var got := false
 		for p in pans:
-			if not is_instance_valid(p) or not h.empty() and p == console:
+			if not is_instance_valid(p) or not h.empty() and p in [console, smith]:
 				continue
 			var g := h.palm_goal()
 			var a: Array = p.aim(g.origin, -g.basis.z)
@@ -2103,7 +2083,7 @@ func tick_laser() -> void:
 						p.off()
 		if got and menu and i == 1:
 			break
-	for p in [menu, console]:
+	for p in [menu, console, smith]:
 		if p != null and p.page == "calibrate" and p.cal < 3:
 			measure(p)
 # ---- measuring the player
@@ -2154,7 +2134,7 @@ func measure(p: Menu) -> void:
 var twin: Body
 func tick_twin() -> void:
 	var at: Menu = null
-	for p in [menu, console]:
+	for p in [menu, console, smith]:
 		if p != null and is_instance_valid(p) and (p.page == "calibrate" or p.page == "armoury" and p.bench == "officer") and (p == menu or G.player.global_position.distance_to(p.global_position) < 6.5):
 			at = p
 			break

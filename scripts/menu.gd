@@ -546,7 +546,10 @@ func cards(rows: Array, cur: String, key: String, pick: Callable) -> void:
 			var im := pic(o[4]) if o[4] != "" else null
 			if im:
 				image(im, 10, 8, 180, 66 if im.get_width() == im.get_height() else 50, b)
-			text(b, o[1], 12, 80, 18, TXT, true, 130).clip_text = true
+			if im:
+				text(b, o[1], 12, 80, 18, TXT, true, 130).clip_text = true
+			else:
+				text(b, o[1], 12, 22, 20, TXT, true, 180)
 			text(b, "On" if on else "Yours" if own else "$%d" % price, 132, 80, 17, TXT if on else GREEN if own else GOLD, true, 58, HORIZONTAL_ALIGNMENT_RIGHT)
 		return
 	for i in rows.size():
@@ -568,39 +571,134 @@ func cards(rows: Array, cur: String, key: String, pick: Callable) -> void:
 		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		text(b, "On" if on else "Yours" if own else "$%d" % price, 14, 130, 20, TXT if on else GREEN if own else GOLD, true)
 # a gun on the bench. The real thing turns next to the screen
+var part := "paint"  # which part of the gun the finish goes on
 func p_bench() -> void:
 	var g := bench
 	var D: Dictionary = Data.GUNS[g]
 	var f: Dictionary = G.save.fit.get(g, {})
 	text(main, D.label, 0, 0, 40, TXT, true)
+	var own: bool = G.game.owns(g)
+	if own:
+		put(button("Surprise me", func(): surprise(g), 22, 190, 46), 846, 0, 190, 46)
+		put(button("Look on every gun", func(): everywhere(g), 22, 250, 46), 1048, 0, 250, 46)
 	var L: Array = []
-	for q in [["sight", "Sights"], ["tip", "Muzzle"], ["under", "Front grip"], ["light", "Light, laser"], ["mag", "Magazine"], ["trig", "Trigger"], ["ammo", "Ammo"], ["charm", "Charm"]]:
+	for q in [["sight", "Sights"], ["tip", "Muzzle"], ["under", "Front grip"], ["light", "Light, laser"], ["mag", "Magazine"], ["trig", "Trigger"], ["ammo", "Ammo"], ["trace", "Tracers"]]:
 		if Data.FIT[q[0]].any(func(o): return o[0] != "" and Data.can_fit(g, q[0], o[0])):
 			L.append(q)
 	L.append(["paint", "Finish"])
+	L.append(["shine", "Shine"])
+	for q in [["stick", "Sticker", "stick_l"], ["engrave", "Engraving", "eng_l"], ["count", "Kill counter", "cnt"]]:
+		if Gun.Deco.plate(g, q[2]).size() or q[0] != "count" and Gun.Deco.plate(g, "stick" if q[0] == "stick" else "eng_r").size():
+			L.append([q[0], q[1]])
+	if g != "Taser":
+		L.append(["charm", "Charm"])
 	var cur := shelves("gun", L)
-	if cur == "paint":
+	if not own:
+		para("Take it to the range and try it. To keep it, buy it.", 232, 80, 760, 30, TXT)
+		if int(G.save.cash) >= D.price:
+			cta("Buy  $%d" % D.price, func(): G.game.buy(g, D.price, D.label), 232, 200, 420, 90, 36)
+		else:
+			text(main, "$%d. You have $%d" % [D.price, int(G.save.cash)], 232, 206, 34, GOLD, true)
+		para(D.info, 232, 330, 760, 26, DIM)
+	elif cur == "paint":
 		var c := int(f.get("paint", 0))
+		var x := 232.0
+		var pts := {"paint": true, "paint_s": false, "paint_m": false, "paint_t": false}
+		for n in ["slide", "barrel", "cyl", "mag", "trigger"]:
+			if G.models.guns.has(g + ":" + n):
+				pts[Gun.Deco.slot(n)] = true
+		if not pts.get(part, false):
+			part = "paint"
+		for q in Data.PARTS:
+			if pts[q[0]]:
+				var b := button(q[1], func(): part = q[0]; draw(), 21, 190, 46)
+				skin(b, Color(0.105, 0.300, 0.680) if part == q[0] else DEEP, Color(0.100, 0.200, 0.380), 12, BLUE if part == q[0] else EDGE)
+				put(b, x, 60, 190, 46)
+				x += 198
+		if part != "paint":
+			c = int(f.get(part, -1))
+			var b := button("Same as the gun", func(): G.game.fit_gun(g, part, -1, 0, "Same"), 21, 200, 46)
+			skin(b, Color(0.105, 0.300, 0.680) if c < 0 else DEEP, Color(0.100, 0.200, 0.380), 12, GOLD if c < 0 else EDGE)
+			put(b, 1064, 60, 200, 46)
+		var at: Texture2D = pic("paints")
 		for i in Data.PAINT.size():
 			var p: Array = Data.PAINT[i]
-			swatch(p[1], p[2] if p[2] != null else null, 232.0 + (i % 8) * 100, 62 + (i / 8) * 76, c == i, func(): G.game.fit_gun(g, "paint", i, 0, p[0]), 90)
-		text(main, Data.PAINT[c][0], 232, 62 + ((Data.PAINT.size() + 7) / 8) * 76 + 8, 28, GOLD, true)
+			var X := 232.0 + (i % 9) * 115
+			var Y := 118.0 + (i / 9) * 84
+			var b := button("", func(): G.game.fit_gun(g, part, i, 0, p[0]), 20, 108, 77)
+			skin(b, DEEP, CARD, 10, GOLD if c == i else EDGE, BLUE, 5 if c == i else 2)
+			put(b, X, Y, 108, 77)
+			if at:
+				var t := AtlasTexture.new()
+				t.atlas = at
+				t.region = Rect2((i % 8) * 128, (i / 8) * 88, 128, 88)
+				image(t, 6, 6, 96, 65, b, true)
+		text(main, "As it is on the rest of the gun" if c < 0 else Data.PAINT[c][0], 232, 118 + ((Data.PAINT.size() + 8) / 9) * 84 + 2, 26, GOLD, true)
 	else:
 		var R: Array = []
-		for o in Data.FIT[cur]:
-			if o[0] == "" or Data.can_fit(g, cur, o[0]):
+		for o in (Data.FIT[cur] if cur != "shine" else Data.SHINE):
+			if o[0] == "" or cur == "shine" or Data.can_fit(g, cur, o[0]):
 				var inf: String = Data.FIT_INFO.get(o[0], "")
 				if cur == "ammo" and o[0] == "less" and Data.shells(g):
 					inf = "Beanbags. Knocks them down, they give up"
-				R.append([o[0], "Beanbag" if cur == "ammo" and o[0] == "less" and Data.shells(g) else o[1], o[2], inf, {"on": "g_" + str(D.get("tip", "Supp")), "charm": "g_C_" + o[0]}.get(cur if cur == "charm" else o[0], "g_" + o[0])])
+				if cur == "count" and o[0] == "on":
+					inf = "A little display on the left side counts who this gun put down. So far: %d" % Gun.kills_of(g)
+				if cur == "shine":
+					inf = {"": "As the maker sent it", "matte": "Flat, no glare", "satin": "Soft shine", "mirror": "You can fix your hair in it", "worn": "Years in a holster", "spark": "It catches the light"}[o[0]]
+				var nm: String = "Beanbag" if cur == "ammo" and o[0] == "less" and Data.shells(g) else o[1]
+				var im: String = "g_" + o[0]
+				match cur:
+					"tip":
+						im = "g_" + str(D.get("tip", "Supp")) if o[0] == "on" else im
+					"charm":
+						im = "g_C_" + o[0]
+					"stick":
+						im = "s_" + o[0]
+					"engrave", "count", "shine", "trace":
+						im = ""
+				R.append([o[0], nm, o[2], inf, im])
 		cards(R, str(f.get(cur, "")), "%s:%s:" % [g, cur], func(id, price, l): G.game.fit_gun(g, cur, id, price, l))
 	put(button("Back", func(): bench = ""; draw(), 26, 200, 62), 0, 646, 200, 62)
-	put(button("Strip it back", func(): G.save.fit.erase(g); G.write(); G.game.refit(g); draw(), 24, 220, 62), 214, 646, 220, 62)
+	if own:
+		put(button("Strip it back", func(): G.save.fit.erase(g); G.write(); G.game.refit(g); draw(), 24, 220, 62), 214, 646, 220, 62)
 	var T := Data.tuned(g, f)
 	bar(main, "Damage", (T.dmg * T.get("pellets", 1) if not bench in ["Rpg", "Gl06", "M79", "Flamer"] else 165.0) / 165.0, 470, 662, 250)
 	bar(main, "Holds", sqrt(T.mag / 100.0), 470, 690, 250)
 	bar(main, "Speed", 0.085 / T.rate, 770, 662, 250)
 	bar(main, "Kick", T.kick / 3.0, 770, 690, 250)
+# a random look, only with what is free or already yours
+func surprise(g: String) -> void:
+	var f: Dictionary = G.save.fit.get(g, {}).duplicate()
+	var n: int = Data.PAINT.size()
+	f.paint = 1 + randi() % (n - 1)
+	for k in ["paint_s", "paint_m", "paint_t"]:
+		f[k] = randi() % n if randf() < 0.55 else -1
+	for k in ["shine", "stick", "engrave", "charm"]:
+		var L: Array = (Data.SHINE if k == "shine" else Data.FIT[k]).filter(func(o): return o[2] == 0 or G.opts.unlock or "%s:%s:%s" % [g, k, o[0]] in G.save.own)
+		f[k] = L.pick_random()[0]
+	G.save.fit[g] = f
+	G.write()
+	G.ui("rack", 0.5)
+	G.game.refit(g)
+	G.game.redraw()
+# the same finish on everything you own
+func everywhere(g: String) -> void:
+	var f: Dictionary = G.save.fit.get(g, {})
+	for o in Data.GUNS:
+		if o != g and G.game.owns(o):
+			if not G.save.fit.has(o):
+				G.save.fit[o] = {}
+			for k in ["paint", "paint_s", "paint_m", "paint_t"]:
+				G.save.fit[o][k] = f.get(k, 0 if k == "paint" else -1)
+			if f.get("shine", "") == "" or "%s:shine:%s" % [o, f.get("shine", "")] in G.save.own or G.opts.unlock:
+				G.save.fit[o].shine = f.get("shine", "")
+	G.write()
+	for o in Data.GUNS:
+		if G.game.owns(o):
+			G.game.refit(o)
+	G.ui("rack", 0.5)
+	G.game.toast("Same finish on every gun you own")
+	G.game.redraw()
 func p_officer() -> void:
 	text(main, "Your officer", 0, 0, 40, TXT, true)
 	var cur := shelves("officer", [["head", "Headgear"], ["face", "Face"], ["vt", "Vest"], ["patch", "Vest patch"], ["tape", "Name tape"], ["sleeve", "Shoulder badge"], ["ride", "Your cruiser"], ["ridec", "Cruiser paint"], ["uni", "Uniform"], ["vest", "Gear colour"], ["glove", "Gloves"], ["skin", "Skin"]])
